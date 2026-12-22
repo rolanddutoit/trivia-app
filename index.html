@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trivia buzzers</title>
+<meta name="claude:search" content="Live multiplayer trivia night game for phones. One person hosts a room, everyone else joins with a four-letter code and gets a big red buzzer. Questions appear on every phone, the host sees who buzzed first and by how much, marks answers right or wrong, and scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd02e,#21103a);--ink:light-dark(#21103a,#fff4cf);--card:light-dark(#fff,#351e58);--soft:light-dark(#ffe384,#2b1649);--red:#e3242b;--deep:#8f0d1c;--go:#0b7a4b;--line:light-dark(#21103a,#6b4b9a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.08;margin:0;overflow-wrap:anywhere}
+h1{font-size:clamp(40px,12vw,60px)}h2{font-size:27px}p{margin:0}
+main{max-width:560px;min-height:100%;margin:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:16px}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:48px;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:8px 16px;font-weight:800;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{transform:translateY(2px)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:4px solid #3d8bff;outline-offset:2px}
+.main{background:var(--red);border-color:var(--deep);color:#fff;min-height:58px;font-size:19px}.good{background:var(--go);border-color:#04472b;color:#fff}
+input,textarea{width:100%;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;min-height:50px}
+label{font-weight:700;display:grid;gap:6px}.check{display:flex;align-items:center;gap:12px;min-height:44px}.check input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--red)}
+.card{background:var(--card);border-radius:20px;padding:18px;display:grid;gap:12px}
+.row{display:flex;gap:10px;align-items:center}.row>button{flex:1}.sp{justify-content:space-between}.wrap{flex-wrap:wrap}.wrap>button{flex:0 1 auto}
+[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sm{font-size:15px}.err{background:var(--deep);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700}.err:empty{display:none}
+.code{font:400 clamp(54px,19vw,88px)/1 "Bowlby One",Impact,sans-serif;letter-spacing:.06em;text-align:center}
+#qr{justify-self:center;background:#fff;padding:10px;border-radius:12px;line-height:0}#qr:empty{display:none}#qr svg{width:190px;height:190px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+li{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:8px 12px;min-height:46px;font-weight:700}
+li .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li b{font-variant-numeric:tabular-nums;font-size:19px}li.me{outline:3px solid var(--red)}li.off{opacity:.5}
+li button{min-height:44px;min-width:44px;padding:0 10px}
+.q{font-size:clamp(23px,6.6vw,31px);line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+/* player */
+body.first{--bg:#0b7a4b;--ink:#fff;--soft:#07603a;--card:#07603a}body.out{--bg:light-dark(#c9c2d3,#17121f)}
+.stage{flex:1;display:grid;place-items:center;align-content:center;gap:16px;text-align:center;min-height:310px}
+.house{width:min(76vw,310px);aspect-ratio:1;border-radius:50%;background:linear-gradient(#4a3a66,#150a26);padding:7%;box-shadow:0 10px 0 #0006}
+#buzz{width:100%;height:100%;border-radius:50%;border:0;color:#fff;font:400 clamp(34px,11vw,48px)/1 "Bowlby One",Impact,sans-serif;background:radial-gradient(circle at 36% 24%,#ff8b80 0,#f23a3a 26%,#d3141f 68%);box-shadow:0 16px 0 var(--deep);transform:translateY(-10px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#buzz:active,#buzz.down{transform:translateY(3px);box-shadow:0 3px 0 var(--deep)}
+#buzz:disabled{opacity:1;background:radial-gradient(circle at 36% 24%,#a79bb8,#75688a 60%);box-shadow:0 16px 0 #40354f}#buzz.down:disabled{background:#a80f1a;box-shadow:0 3px 0 var(--deep)}
+.up{font-size:clamp(36px,12vw,54px)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
+<script>
+{
+/* ---------- questions: [question, answer] ---------- */
+const PACKS={
+"General":[["How many squares of each colour are on a chessboard?","32"],["What is the smallest country in the world?","Vatican City"],["What is the capital of Canada?","Ottawa"],["Which planet has the shortest day?","Jupiter"],["How many sides does a dodecagon have?","12"],["What is the largest ocean on Earth?","The Pacific"],["What is the currency of Japan?","The yen"],["In which city would you find the Colosseum?","Rome"]],
+"Australia":[["Which two animals are on the Australian coat of arms?","Kangaroo and emu"],["In what year did Sydney host the Summer Olympics?","2000"],["What is Australia's largest state by area?","Western Australia"],["Which bird did the Australian military go to 'war' with in 1932?","The emu"],["Who was the architect of the Sydney Opera House?","Jørn Utzon"],["What is the capital of Tasmania?","Hobart"],["What colour is the circle on the Aboriginal flag?","Yellow"],["On which day of the week is the Melbourne Cup traditionally run?","Tuesday"]],
+"Food and drink":[["What is the main ingredient in guacamole?","Avocado"],["Which spirit is in a mojito?","White rum"],["Name all three ingredients in a classic Negroni.","Gin, Campari and sweet vermouth"],["Which spice is the most expensive by weight?","Saffron"],["Which nut is used to make marzipan?","Almond"],["Which pasta's name means 'little worms'?","Vermicelli"],["Which grain is sake made from?","Rice"],["Which country does feta come from?","Greece"]],
+"Screen and sound":[["Who directed Titanic?","James Cameron"],["Which band recorded Back in Black?","AC/DC"],["How many strings does a standard violin have?","Four"],["Who composed The Four Seasons?","Vivaldi"],["Which 1975 thriller made people scared of sharks?","Jaws"],["Freddie Mercury was the lead singer of which band?","Queen"],["Who directed Jurassic Park?","Steven Spielberg"],["What is the name of the cowboy in Toy Story?","Woody"]],
+"Science and tech":[["What is the chemical symbol for gold?","Au"],["How many bones are in the adult human body?","206"],["What does CPU stand for?","Central processing unit"],["What is the largest organ of the human body?","The skin"],["What is the hardest natural mineral?","Diamond"],["Which metal has the chemical symbol Fe?","Iron"],["Which gas makes up most of Earth's atmosphere?","Nitrogen"],["Which planet is closest to the Sun?","Mercury"]],
+"Christmas":[["What was the name of Scrooge's dead business partner?","Jacob Marley"],["Which ocean is Christmas Island in?","The Indian Ocean"],["In The Twelve Days of Christmas, how many lords are a-leaping?","Ten"],["Where is the family flying to in the first Home Alone?","Paris"],["Which country sends London the Trafalgar Square Christmas tree?","Norway"],["Which plant do people kiss under at Christmas?","Mistletoe"],["Which reindeer has a red nose?","Rudolph"],["In which country did the carol Silent Night originate?","Austria"]]};
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store=(area,k,v)=>{try{const s=window[area];if(v===undefined)return JSON.parse(s.getItem(k));if(v===null)s.removeItem(k);else s.setItem(k,JSON.stringify(v))}catch{return null}};
+const rnd=(n,a)=>Array.from({length:n},()=>a[Math.random()*a.length|0]).join('');
+const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const POINTS=10,GRACE=350,MAXP=24;
+const HOSTED=typeof window.claude?.use==='function';
+let role=null,net=null,note='';
+const say=t=>{note=t;const e=$('#note');if(e)e.textContent=t};
+const top_=(l,r)=>`<div class="row sp sm"><b>${l}</b><b>${r}</b></div><div id="note" class="err" role="status">${esc(note)}</div>`;
+let wl;const awake=async()=>{try{wl=await navigator.wakeLock.request('screen')}catch{}};
+
+/* ---------- transport. Both kinds carry the latest whole state each way ----------
+   open(code,isHost,{state(s),player(conn,p),left(conn)}) -> {push(obj),close()} */
+async function openRoom(code,isHost,on){
+  let t;const slow=new Promise((_,x)=>t=setTimeout(()=>x(new Error('Live rooms need a signed-in Claude account that has been invited to this page.')),15000));
+  const lobby=await Promise.race([claude.use('room'),slow]);clearTimeout(t);
+  if(!lobby)throw new Error('Live rooms need a signed-in Claude account that has been invited to this page.');
+  const r=await lobby.join('trivia-'+code.toLowerCase());
+  const last=new Map();
+  const off=[r.onPeers(({peers,left})=>{
+    if(isHost){for(const p of peers)if(!p.sameTab&&p.presence.p&&last.get(p.peer)!==p.presence){last.set(p.peer,p.presence);on.player(p.peer,p.presence.p)}
+      for(const p of left)on.left(p.peer)}
+    else{const h=peers.filter(p=>p.presence.h).sort((a,b)=>b.updatedAt-a.updatedAt)[0]; // newest wins if a reloaded host lingers
+      if(h){say('');if(last.get('h')!==h.presence){last.set('h',h.presence);on.state(h.presence.h)}}else say('Looking for the host…')}
+  },()=>say('Lost the room. Reload to reconnect.')),
+  r.onConnection(c=>{clearTimeout(t);if(!c)t=setTimeout(()=>say('Reconnecting…'),2000);else if(isHost)say('')})];
+  return{push:o=>r.presence(isHost?{h:o}:{p:o}).catch(e=>say('Could not send: '+e.code)),close(){off.forEach(f=>f());clearTimeout(t);r.leave().catch(()=>{})}};
+}
+const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load the connection library. Check the internet connection.'));document.head.append(s)});
+async function openPeer(code,isHost,on){
+  if(!window.Peer)await script('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js');
+  const ID='trivia-buzz-v1-'+code,conns=new Set();let peer,cur=null,dead=false,busy=false,seen=0;
+  const mk=()=>new Promise((ok,no)=>{const p=isHost?new Peer(ID,window.PEER_CFG):new Peer(window.PEER_CFG);
+    p.once('open',()=>ok(p));p.once('error',e=>{p.destroy();no(e)})});
+  for(let i=0;;i++){try{peer=await mk();break}catch(e){if(i>7)throw new Error('Could not open the room ('+e.type+').');say('Connecting…');await sleep(1500)}}
+  say('');
+  const revive=()=>{if(!dead&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}};
+  peer.on('disconnected',()=>setTimeout(revive,1000));
+  const timers=[setInterval(revive,5000)];
+  if(isHost){
+    peer.on('connection',c=>{c.on('open',()=>{conns.add(c);if(cur)c.send(cur)});c.on('data',d=>on.player(c,d));
+      const bye=()=>{conns.delete(c);on.left(c)};c.on('close',bye);c.on('error',bye)});
+    peer.on('error',()=>{});
+  }else{
+    const dial=()=>{if(dead||busy)return;busy=true;const c=peer.connect(ID,{reliable:true});if(!c){busy=false;return}
+      const fail=()=>{if(conns.delete(c)|busy){busy=false;c.close();if(!dead){say('Looking for the host…');setTimeout(dial,1500)}}};
+      const t=setTimeout(()=>{if(!conns.has(c))fail()},8000);
+      c.on('open',()=>{clearTimeout(t);busy=false;conns.add(c);seen=Date.now();say('');if(cur)c.send(cur)});
+      c.on('data',d=>{seen=Date.now();on.state(d)});c.on('close',fail);c.on('error',fail);dial.fail=fail};
+    peer.on('error',e=>{if(e.type==='peer-unavailable')dial.fail?.()});
+    timers.push(setInterval(()=>{if(conns.size&&Date.now()-seen>13000)dial.fail?.()},3000)); // pongs normally arrive every 4 s
+    dial();
+  }
+  return{push(o){cur=o;for(const c of conns)try{if(c.open)c.send(o)}catch{}},close(){dead=true;timers.forEach(clearInterval);peer.destroy()}};
+}
+const open_=(...a)=>(HOSTED?openRoom:openPeer)(...a);
+
+/* ---------- home ---------- */
+function home(msg=''){
+  net?.close();net=null;role=null;document.body.className='';store('sessionStorage','tb',null);note=msg;
+  const h=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'',old=store('localStorage','tb-host');
+  app.innerHTML=`<div class="row sp"><span></span><claude-share></claude-share></div>
+  <h1>Trivia buzzers</h1><p>One phone hosts. Everyone else gets a buzzer.</p><div id="note" class="err" role="status">${esc(msg)}</div>
+  <form class="card" id="join"><h2>Join a room</h2>
+  <label>Room code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 letters" value="${esc(h.toUpperCase())}"></label>
+  <label>Your name or team<input id="name" maxlength="16" autocomplete="nickname" value="${esc(store('localStorage','tb-name')||'')}"></label>
+  <button class="main">Get my buzzer</button></form>
+  <div class="card"><h2>Run the night</h2><button id="host">Host a new game</button>${old?`<button id="resume">Resume room ${esc(old.code)}</button>`:''}</div>`;
+  $('#join').onsubmit=e=>{e.preventDefault();const c=$('#code').value.trim().toUpperCase(),n=$('#name').value.trim();
+    if(!/^[A-Z]{4}$/.test(c))return say('Enter the 4-letter code from the host.');if(!n)return say('Enter a name so the host knows who buzzed.');
+    store('localStorage','tb-name',n);joinGame(c,n)};
+  $('#host').onclick=()=>{store('localStorage','tb-host',null);G=null;setup()};
+  if(old)$('#resume').onclick=()=>hostGame(old);
+}
+
+/* ---------- host ---------- */
+let G=null,S=null,undo=[],edit=false,graceT=0,links=new Map(),heard={},audio;
+function beep(f=520,d=.35){try{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.18,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch{}}
+const unlock=()=>{try{audio??=new(window.AudioContext||webkitAudioContext)();audio.resume()}catch{}};
+function setup(){
+  const o={src:'packs',packs:Object.keys(PACKS),n:10,cost:false,hold:false,own:'',...store('localStorage','tb-setup')};
+  const pr=(k,v,l)=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${k==='packs'?o.packs.includes(v):String(o[k])===String(v)}">${l}</button>`;
+  const draw=()=>{app.innerHTML=`<div class="row sp"><h2>Set up the game</h2><button id="back">Back</button></div><div id="note" class="err" role="status"></div>
+  <div class="card"><b>Questions</b><div class="row wrap">${pr('src','packs','Ready-made')}${pr('src','own','My own')}${pr('src','none','Buzzers only')}</div>
+  ${o.src==='packs'?`<b>Categories</b><div class="row wrap">${Object.keys(PACKS).map(p=>pr('packs',p,p)).join('')}</div><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div>`
+  :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label>`
+  :`<p>You ask the questions out loud. Phones show only the buzzer and the scores.</p>`}</div>
+  <div class="card"><label class="check"><input type="checkbox" id="hold" ${o.hold?'checked':''}>Keep buzzers locked until I open them</label>
+  <label class="check"><input type="checkbox" id="cost" ${o.cost?'checked':''}>Wrong answers lose ${POINTS/2} points</label></div>
+  <button class="main" id="go">${G?'Start a new game':'Open the room'}</button>`;
+  const save=()=>store('localStorage','tb-setup',o);
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const{k,v}=b.dataset;if(k==='packs')o.packs=o.packs.includes(v)?o.packs.filter(x=>x!==v):[...o.packs,v];else o[k]=k==='n'?+v:v;save();draw()});
+  for(const k of['hold','cost'])$('#'+k).onchange=e=>{o[k]=e.target.checked;save()};
+  if($('#own'))$('#own').oninput=e=>{o.own=e.target.value;save()};
+  $('#back').onclick=()=>G?hostDraw():home();
+  $('#go').onclick=()=>{unlock();let qs=[];
+    if(o.src==='packs'){if(!o.packs.length)return say('Pick at least one category.');qs=shuffle(o.packs.flatMap(c=>(PACKS[c]||[]).map(q=>[c,...q]))).slice(0,o.n)}
+    if(o.src==='own'){qs=o.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|');return['',(i<0?l:l.slice(0,i)).trim().slice(0,240),(i<0?'':l.slice(i+1)).trim().slice(0,120)]});if(!qs.length)return say('Add at least one question.')}
+    const g={code:G?.code||rnd(4,'BCDFGHJKLMNPQRSTVWXZ'),qs,cost:o.cost,hold:o.hold,open:0,seq:(S?.r||0),S:{ph:'lobby',r:S?.r||0,n:0,N:qs.length,cat:'',q:'',a:'',pl:(S?.pl||[]).map(p=>[p[0],p[1],0,p[3]]),bz:[],cur:'',out:[],win:'',kick:S?.kick||[],pong:{}}};
+    if(G){G=g;S=g.S;undo=[];app.innerHTML='';push()}else hostGame(g)}};
+  draw();
+}
+async function hostGame(g){
+  unlock();G=g;S=g.S;undo=[];links=new Map();role='host';S.pl.forEach(p=>p[3]=0);S.pong={};
+  store('sessionStorage','tb',{role});awake();app.innerHTML='<h1>Opening the room…</h1><div id="note" class="err" role="status"></div>';
+  try{net=await open_(G.code,true,{player:onPlayer,left:onLeft});if(S.ph==='open'&&S.bz.length)resolve();else push()}catch(e){home(e.message)}
+}
+function push(){store('localStorage','tb-host',G);net?.push(S);if(!$('#go'))hostDraw()}
+const P_=id=>S.pl.find(p=>p[0]===id);
+function onPlayer(conn,p){
+  if(!p||typeof p.id!=='string'||!/^p[a-z0-9]{8,12}$/.test(p.id)||S.kick.includes(p.id))return;
+  let me=P_(p.id),dirty=false;const now=Date.now();
+  if(!me){if(S.pl.length>=MAXP)return;let n=String(p.name||'Player').trim().slice(0,16)||'Player',b=n,i=2;while(S.pl.some(x=>x[1].toLowerCase()===n.toLowerCase()))n=b.slice(0,13)+' '+i++;
+    S.pl.push(me=[p.id,n,0,1]);dirty=true}
+  links.set(p.id,conn);heard[p.id]=now;if(!me[3]){me[3]=1;dirty=true}
+  const b=p.buzz;
+  if(b&&b.r===S.r&&(S.ph==='open'||S.ph==='judge')&&!S.bz.some(x=>x[0]===p.id)){
+    let t=Number.isFinite(b.t)?b.t:now;t=Math.round(Math.min(now,Math.max(t,G.open,now-1500)));
+    S.bz=[...S.bz,[p.id,t]].sort((x,y)=>x[1]-y[1]);
+    if(S.ph==='judge')dirty=true;else if(!graceT)graceT=setTimeout(resolve,GRACE);
+  }
+  const g=p.ping;
+  if(Number.isInteger(g)&&S.pong[p.id]?.[0]!==g){S.pong={...S.pong,[p.id]:[g,now]};if(!dirty)net?.push(S)}
+  if(dirty)push();
+}
+// phones that sleep or drop off wifi often never say goodbye, so 12 s of silence counts as leaving
+setInterval(()=>{if(role!=='host'||!net)return;let d=false;for(const p of S.pl)if(p[3]&&Date.now()-(heard[p[0]]||0)>12000){p[3]=0;d=true}if(d)push()},3000);
+function onLeft(conn){for(const[id,c]of links)if(c===conn){links.delete(id);const p=P_(id);if(p)p[3]=0;const{[id]:_,...r}=S.pong;S.pong=r;push()}}
+function nextUp(){return S.bz.find(b=>!S.out.includes(b[0]))}
+function resolve(){clearTimeout(graceT);graceT=0;if(S.ph!=='open')return;const b=nextUp();if(!b)return;S.ph='judge';S.cur=b[0];beep(420+S.pl.findIndex(p=>p[0]===b[0])*45);navigator.vibrate?.(120);push()}
+const snap=()=>{undo.push(JSON.stringify({...S,pong:0}));undo=undo.slice(-20)};
+const act={
+  start(){act.next()},
+  next(){clearTimeout(graceT);graceT=0;undo=[];if(S.N&&S.n>=S.N)return act.end();
+    const q=G.qs[S.n]||['','',''];Object.assign(S,{n:S.n+1,r:S.r+1,cat:q[0],q:q[1],a:'',bz:[],cur:'',out:[],win:'',ph:G.hold?'read':'open'});G.open=Date.now();push()},
+  open(){S.ph='open';G.open=Date.now();push()},
+  right(){snap();P_(S.cur)[2]+=POINTS;S.win=S.cur;beep(880,.5);act.show()},
+  wrong(){snap();const p=P_(S.cur);if(G.cost)p[2]-=POINTS/2;S.out=[...S.out,S.cur];beep(140,.5);const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open';
+    if(!b&&S.pl.filter(x=>x[3]).every(x=>S.out.includes(x[0])))act.show();else push()},
+  reveal(){snap();act.show()},
+  show(){clearTimeout(graceT);graceT=0;S.ph='reveal';S.a=(G.qs[S.n-1]||[])[2]||'';push()},
+  undo(){const s=undo.pop();if(!s)return;const o=JSON.parse(s);o.pl=o.pl.map(p=>[p[0],p[1],p[2],P_(p[0])?.[3]||0]).concat(S.pl.filter(p=>!o.pl.some(x=>x[0]===p[0]))).filter(p=>!S.kick.includes(p[0]));o.pong=S.pong;Object.assign(S,o);push()},
+  end(){S.ph='end';S.cur='';push()},
+  edit(){edit=!edit;hostDraw()},
+  again(){edit=false;setup()},
+  close(){if(!act.sure){act.sure=setTimeout(()=>{act.sure=0;hostDraw()},4000);return hostDraw()}clearTimeout(act.sure);act.sure=0;store('localStorage','tb-host',null);G=S=null;home()},
+  up(id){P_(id)[2]+=5;push()},down(id){P_(id)[2]-=5;push()},
+  kick(id){S.kick=[...S.kick,id].slice(-20);S.pl=S.pl.filter(p=>p[0]!==id);S.bz=S.bz.filter(b=>b[0]!==id);if(S.cur===id){const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open'}push()}
+};
+const gap=(i,b=S.bz)=>{if(!i)return'First';const d=b[i][1]-b[0][1];return'+'+(d/1000).toFixed(2)+' s'+(d<30?', photo finish':'')};
+const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${esc(p[1])}${p[3]?'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button><button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`:''}</li>`).join('')}</ol>`};
+const B=(a,l,c='')=>`<button data-a="${a}" class="${c}">${l}</button>`;
+function hostDraw(){
+  const q=G.qs[S.n-1]||[],who=id=>esc(P_(id)?.[1]),url=location.href.split('#')[0]+'#'+G.code,tail=`${undo.length?B('undo','Undo last call'):''}`;
+  let h=top_('Room '+G.code,S.ph==='lobby'?S.pl.length+' joined':S.ph==='end'?'Final scores':S.N?`Question ${S.n} of ${S.N}`:'Question '+S.n);
+  if(S.ph==='lobby')h+=`<div class="card"><div class="code">${G.code}</div><div id="qr"></div><p class="sm" style="text-align:center">${HOSTED?'Players open this same page and enter the code.':'Scan to join, or enter the code at '+esc(url.split('#')[0].replace(/^https?:\/\//,''))}</p></div>
+    ${S.pl.length?board(S.pl,'',edit):'<p>Waiting for the first player…</p>'}${B('start','Start the game',"main")}`;
+  else if(S.ph==='end')h+=`<h1>${(()=>{const m=Math.max(...S.pl.map(p=>p[2])),w=S.pl.filter(p=>p[2]===m);return!w.length?'Game over':w.length>1?'It\'s a tie!':esc(w[0][1])+' wins!'})()}</h1>${board(S.pl,'',edit)}${B('again','Play again with this room','main')}`;
+  else{
+    h+=`<div class="card">${S.cat?`<span class="sm">${esc(S.cat)}</span>`:''}<p class="q">${q[1]?esc(q[1]):'Ask your question out loud'}</p>${q[2]?`<p>Answer: <b>${esc(q[2])}</b></p>`:''}</div>`;
+    if(S.ph==='read')h+=B('open','Open the buzzers','main')+B('reveal','Skip to the answer');
+    if(S.ph==='open')h+=`<h2>${S.out.length?'Still open to the rest':'Buzzers are live'}</h2>`+B('reveal','No one knows, show the answer');
+    if(S.ph==='judge')h+=`<h2 class="up">${who(S.cur)}</h2><div class="row">${B('wrong','Wrong','main')}${B('right','Right +'+POINTS,'good main')}</div>`;
+    if(S.ph==='reveal')h+=`<h2>${S.win?who(S.win)+' got it, +'+POINTS:'No points this time'}</h2>`+B('next',S.N&&S.n>=S.N?'Show final scores':'Next question','main');
+    if(S.bz.length&&S.ph!=='open')h+=`<b>Buzz order</b><ol>${S.bz.map((b,i)=>`<li class="${b[0]===S.cur?'me':''}"><span class="n">${who(b[0])}${S.out.includes(b[0])?', wrong':''}</span><span class="sm">${gap(i)}</span></li>`).join('')}</ol>`;
+    h+=`<b>Scores</b>${board(S.pl,'',edit)}`;
+  }
+  h+=`<div class="row wrap">${tail}${B('edit',edit?'Done editing':'Edit players')}${S.ph!=='lobby'&&S.ph!=='end'?B('end','End game'):''}${B('close',act.sure?'Tap again to close':'Close room')}</div>`;
+  app.innerHTML=h;
+  if(S.ph==='lobby'&&!HOSTED)qr(url);
+}
+async function qr(url){try{if(!window.qrcode)await script('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js');const e=$('#qr');if(!e)return;const c=qrcode(0,'M');c.addData(url);c.make();e.innerHTML=c.createSvgTag({cellSize:4,margin:0,scalable:true})}catch{}}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&role==='host'){unlock();act[b.dataset.a](b.dataset.i)}});
+
+/* ---------- player ---------- */
+let me=null,V=null,key='',sent={},samples=[],pingT=0,burst=0,buzzed=0,wasFirst=false;
+function resync(){samples=[];burst=6;clearTimeout(pingT);ping()}
+function ping(){if(role!=='player')return;me.ping=(me.ping||0)+1;sent={[me.ping]:Date.now(),[me.ping-1]:sent[me.ping-1]};net?.push({...me});pingT=setTimeout(ping,burst-->0?350:4000)}
+const offset=()=>samples.length?samples.reduce((a,b)=>b.rtt<a.rtt?b:a).off:null;
+async function joinGame(code,name){
+  const old=store('sessionStorage','tb');
+  me={id:old?.code===code&&old.id||'p'+rnd(10,'abcdefghijklmnopqrstuvwxyz0123456789'),name};role='player';V=null;key='';buzzed=0;
+  store('sessionStorage','tb',{role,code,name,id:me.id});awake();note='';
+  app.innerHTML=`${top_('Room '+esc(code),esc(name))}<div class="stage"><h2>Finding room ${esc(code)}…</h2><button id="leave">Cancel</button></div>`;$('#leave').onclick=()=>home();
+  const mine=me;
+  try{const n=await open_(code,false,{state:onState});if(me!==mine||role!=='player')return n.close();net=n;resync()}catch(e){if(me===mine&&role==='player')home(e.message)}
+}
+function onState(s){
+  if(role!=='player'||!s||!Array.isArray(s.pl))return;const now=Date.now(),g=s.pong?.[me.id];
+  if(g&&sent[g[0]]){const a=sent[g[0]];delete sent[g[0]];samples.push({rtt:now-a,off:g[1]-(a+now)/2});samples=samples.slice(-10)}
+  if(s.kick?.includes(me.id))return home('The host removed you from that room.');
+  V=s;const k=JSON.stringify({...s,pong:0});if(k!==key){key=k;playDraw()}
+}
+function buzz(e){
+  e?.preventDefault();if(!V||V.ph!=='open'&&V.ph!=='judge'||buzzed===V.r||V.bz.some(b=>b[0]===me.id))return;
+  const o=offset();buzzed=V.r;me.buzz={r:V.r,t:o===null?null:Math.round(Date.now()+o)};net?.push({...me});navigator.vibrate?.(60);
+  const b=$('#buzz');if(b){b.classList.add('down');b.disabled=true;b.textContent='In!'}
+}
+function playDraw(){
+  const s=V,p=s.pl.find(x=>x[0]===me.id),i=s.bz.findIndex(b=>b[0]===me.id),out=s.out.includes(me.id),mine=s.ph==='judge'&&s.cur===me.id,live=s.ph==='open'||s.ph==='judge';
+  document.body.className=mine?'first':out&&live?'out':'';
+  if(mine&&!wasFirst)navigator.vibrate?.([150,60,150]);wasFirst=mine;
+  const name=id=>esc(s.pl.find(x=>x[0]===id)?.[1]||'Someone');
+  let h=top_(esc(p?.[1]||me.name),(p?.[2]||0)+' points');
+  if(s.ph==='lobby')h+=`<div class="stage"><h1>You're in!</h1><p>The host will start soon.</p></div>${board(s.pl,me.id)}`;
+  else if(s.ph==='end'){const r=1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;h+=`<h1>${r===1?'You won!':'You came '+ord(r)}</h1>${board(s.pl,me.id)}`}
+  else{
+    h+=`<div class="card"><span class="sm">${s.N?`Question ${+s.n} of ${+s.N}`:'Question '+ +s.n}${s.cat?', '+esc(s.cat):''}</span><p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${s.ph==='reveal'&&s.a?`<p>Answer: <b>${esc(s.a)}</b></p>`:''}</div>`;
+    if(s.ph==='reveal')h+=`<h2>${s.win===me.id?'You got it!':s.win?name(s.win)+' got it':'No one got it'}</h2>${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${board(s.pl,me.id)}`;
+    else if(mine)h+='<div class="stage"><h1 class="up">You\'re up!</h1><p>Say your answer out loud.</p></div>';
+    else if(out)h+=`<div class="stage"><h2>Not this one</h2><p>${s.cur?name(s.cur)+' is answering.':'You\'re out until the next question.'}</p></div>`;
+    else{const down=i>=0||buzzed===s.r;h+=`<div class="stage"><div class="house"><button id="buzz" class="${down?'down':''}" ${down||s.ph==='read'?'disabled':''}>${down?'In!':s.ph==='read'?'Wait':'Buzz'}</button></div><p><b>${s.ph==='judge'?name(s.cur)+' is answering. '+(i>0?`You're ${ord(i+1)}, ${gap(i,s.bz)}.`:'Buzz to queue up.'):s.ph==='read'?'Buzzers open soon':down?'Checking who was first…':'Hit it when you know it'}</b></p></div>`}
+  }
+  h+='<div class="row"><button id="leave">Leave room</button></div>';
+  app.innerHTML=h;const b=$('#buzz');if(b){b.onpointerdown=buzz;b.onclick=buzz}
+  $('#leave').onclick=e=>{if(e.target.dataset.s)return home();e.target.dataset.s=1;e.target.textContent='Tap again to leave'};
+}
+const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+addEventListener('keydown',e=>{if(e.code==='Space'&&$('#buzz')&&!e.repeat)buzz(e)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&role){awake();if(role==='player'&&net)resync()}});
+
+/* ---------- boot: a reload drops you back where you were ---------- */
+const was=store('sessionStorage','tb'),kept=store('localStorage','tb-host');
+if(was?.role==='player')joinGame(was.code,was.name);else if(was?.role==='host'&&kept)hostGame(kept);else home();
+}
+</script>
+</body>
+</html>
