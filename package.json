@@ -1,0 +1,7 @@
+{
+  "name": "trivia-buzzers",
+  "private": true,
+  "description": "Phone trivia game. Static page plus one live-room server for Vercel.",
+  "engines": { "node": "22.x" },
+  "dependencies": { "ioredis": "5.4.1", "ws": "8.18.0" }
+}

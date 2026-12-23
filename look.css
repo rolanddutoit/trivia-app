@@ -104,3 +104,5 @@ body.tv .pod{max-width:1000px;width:100%;margin:auto}body.tv .pod div:nth-child(
 body.tv .crowd{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}body.tv .crowd div{font-size:1em}body.tv .crowd i{width:104px;height:104px;font-size:60px}
 .tvg{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;flex:1;align-content:start}@media(min-width:900px){.tvg{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.tvg.half{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+li:has(.crown){flex-wrap:wrap}li .crown{flex:1 0 100%;min-height:44px}

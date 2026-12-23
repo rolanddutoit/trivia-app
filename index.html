@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Trivia buzzers</title>
-<meta name="claude:search" content="Live multiplayer trivia night game for phones. One person hosts a room, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the host sees who said it first on a timeline of waveforms with playback. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
+<meta name="claude:search" content="Live multiplayer trivia night game for phones. One person runs a room and can play too, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the game works out who said it first, with a timeline of waveforms to check. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="look.css?v=8">
+<link rel="stylesheet" href="look.css?v=9">
 </head>
 <body>
 <div id="screen" hidden></div>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
-<script src="questions.js?v=8"></script>
-<script src="maker.js?v=8"></script>
-<script src="fun.js?v=8"></script>
-<script src="voice.js?v=8"></script>
+<script src="questions.js?v=9"></script>
+<script src="maker.js?v=9"></script>
+<script src="fun.js?v=9"></script>
+<script src="voice.js?v=9"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -37,7 +37,7 @@ function paint(h,k){
 const dots='<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
 const meta=(s,x='')=>`<div class="meta">${x?`<span>${x}</span>`:''}<span>${[esc(s.cat),LV[s.lv]&&LV[s.lv].toLowerCase()].filter(Boolean).join(', ')}</span>${extras(s)}</div>`;
 const tiles=c=>`<div class="code" role="img" aria-label="Room code ${[...c].join(' ')}">${[...c].map((x,i)=>`<span style="--i:${i}">${x}</span>`).join('')}</div>`;
-const crowd=(pl,me)=>`<div class="crowd">${pl.map(p=>`<div data-p="${esc(p[0])}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><i>${Fun.av(p[5])||'🙂'}</i>${esc(p[1])}${!p[3]?'<small>offline</small>':role==='host'&&S?.m==='v'?`<small>${MIC[p[4]||0]}</small>`:''}</div>`).join('')}</div>`;
+const crowd=(pl,me)=>`<div class="crowd">${pl.map(p=>`<div data-p="${esc(p[0])}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><i>${Fun.av(p[5])||'🙂'}</i>${esc(p[1])}${!p[3]?'<small>offline</small>':S?.adm&&S.m==='v'?`<small>${MIC[p[4]||0]}</small>`:''}</div>`).join('')}</div>`;
 const LV=['','Easy','Medium','Hard'];
 const CATS=()=>{const c=store('localStorage','tb-cats');return c&&typeof c==='object'?c:{}}; // the host's own researched categories: {name:[[question,answer,difficulty,source]]}
 const bank=c=>PACKS[c]||CATS()[c]||[];
@@ -45,128 +45,164 @@ const shown=a=>String(a||'').split(';')[0].trim();
 const rnd=(n,a)=>Array.from({length:n},()=>a[Math.random()*a.length|0]).join('');
 const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const POINTS=10,GRACE=350,MAXP=24;
-const HOSTED=typeof window.claude?.use==='function',CANTALK=!HOSTED&&typeof Voice!=='undefined'&&!!navigator.mediaDevices;
-let role=null,net=null,note='';
+const POINTS=10,MAXP=24;
+const CANTALK=typeof Voice!=='undefined'&&!!navigator.mediaDevices;
+let net=null,S=null,me=null,note='';
 const say=t=>{note=t;const e=$('#note');if(e)e.textContent=t};
 const top_=(l,r)=>`<div class="top"><span>${l}</span><span>${r}</span></div><div id="note" class="err" role="status">${esc(note)}</div>`;
 let wl;const awake=async()=>{try{wl=await navigator.wakeLock.request('screen')}catch{}};
 
-/* ---------- transport. Both kinds carry the latest whole state each way ----------
-   open(code,isHost,{state(s),player(conn,p),left(conn)}) -> {push(obj),close()} */
-async function openRoom(code,isHost,on){
-  let t;const slow=new Promise((_,x)=>t=setTimeout(()=>x(new Error('Live rooms need a signed-in Claude account that has been invited to this page.')),15000));
-  const lobby=await Promise.race([claude.use('room'),slow]);clearTimeout(t);
-  if(!lobby)throw new Error('Live rooms need a signed-in Claude account that has been invited to this page.');
-  const r=await lobby.join('trivia-'+code.toLowerCase());
-  const last=new Map();
-  const off=[r.onPeers(({peers,left})=>{
-    if(isHost){for(const p of peers)if(!p.sameTab&&p.presence.p&&last.get(p.peer)!==p.presence){last.set(p.peer,p.presence);on.player(p.peer,p.presence.p)}
-      for(const p of left)on.left(p.peer)}
-    else{const h=peers.filter(p=>p.presence.h).sort((a,b)=>b.updatedAt-a.updatedAt)[0]; // newest wins if a reloaded host lingers
-      if(h){say('');if(last.get('h')!==h.presence){last.set('h',h.presence);on.state(h.presence.h)}}else say('Looking for the host…')}
-  },()=>say('Lost the room. Reload to reconnect.')),
-  r.onConnection(c=>{clearTimeout(t);if(!c)t=setTimeout(()=>say('Reconnecting…'),2000);else if(isHost)say('')})];
-  return{push:o=>r.presence(isHost?{h:o}:{p:o}).catch(e=>say('Could not send: '+e.code)),close(){off.forEach(f=>f());clearTimeout(t);r.leave().catch(()=>{})}};
-}
-const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load the connection library. Check the internet connection.'));document.head.append(s)});
-async function openPeer(code,isHost,on){
-  if(!window.Peer)await script('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js');
-  const ID='trivia-buzz-v1-'+code,conns=new Set();let peer,cur=null,dead=false,busy=false,seen=0,check=()=>{};
-  const mk=()=>new Promise((ok,no)=>{const p=isHost?new Peer(ID,window.PEER_CFG):new Peer(window.PEER_CFG);
-    p.once('open',()=>ok(p));p.once('error',e=>{p.destroy();no(e)})});
-  for(let i=0;;i++){try{peer=await mk();break}catch(e){if(i>7)throw new Error('Could not open the room ('+e.type+').');say('Connecting…');await sleep(1500)}}
-  say('');
-  const revive=()=>{if(!dead&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}};
-  peer.on('disconnected',()=>setTimeout(revive,1000));
-  const timers=[setInterval(revive,5000)];
-  if(isHost){
-    peer.on('connection',c=>{c.on('open',()=>{conns.add(c);if(cur)c.send(cur)});c.on('data',d=>on.player(c,d));
-      const bye=()=>{conns.delete(c);on.left(c)};c.on('close',bye);c.on('error',bye)});
-    peer.on('error',()=>{});
-  }else{
-    let tries=0;const dial=()=>{if(dead||busy||conns.size)return;busy=true;const c=peer.connect(ID,{reliable:true});if(!c){busy=false;return}
-      const fail=()=>{if(conns.delete(c)|busy){busy=false;c.close();if(!dead){say(V?'Reconnecting. Your points are safe.':'');setTimeout(dial,tries++?1500:250)}}};
-      const t=setTimeout(()=>{if(!conns.has(c))fail()},8000);
-      c.on('open',()=>{clearTimeout(t);busy=false;tries=0;conns.add(c);seen=Date.now();say('');if(cur)c.send(cur)});
-      c.on('data',d=>{seen=Date.now();on.state(d)});c.on('close',fail);c.on('error',fail);dial.fail=fail};
-    peer.on('error',e=>{if(e.type==='peer-unavailable')dial.fail?.()});
-    timers.push(setInterval(()=>{if(conns.size&&Date.now()-seen>10000)dial.fail?.()},2000)); // pongs normally arrive every 4 s
-    // the phone just woke or changed network: if the host doesn't answer a ping promptly, call again now
-    check=()=>{const was=seen;setTimeout(()=>{if(dead)return;if(!conns.size)dial();else if(seen===was)dial.fail?.()},1800)};
-    dial();
-  }
-  return{push(o){cur=o;for(const c of conns)try{if(c.open)c.send(o)}catch{}},send(o){for(const c of conns)if(c.open)c.send(o)},to(c,o){if(c?.open)c.send(o)},check(){revive();check()},close(){dead=true;timers.forEach(clearInterval);peer.destroy()}};
-}
-const open_=(...a)=>(HOSTED?openRoom:openPeer)(...a);
+/* ---------- connection. The room lives on the server; each phone holds one line to it and redials by itself ---------- */
+const AZ='abcdefghijklmnopqrstuvwxyz0123456789',wait_=n=>Math.min(4000,250*2**n);
+function connect(hello,on){
+  let ws=null,dead=false,tries=0,seen=0,born=0,n=0,out=[],sent={},burst=0,pt=0,dt=0,samples=[];
+  const url=location.protocol.replace('http','ws')+'//'+location.host+'/api/room';
+  const line=(swap)=>{ // swap: open the new line before dropping the old one, so nothing is missed
+    if(dead)return;clearTimeout(dt);const c=new WebSocket(url);let ok=false;const slow=setTimeout(()=>{if(!ok)c.close()},9000);
+    c.onopen=()=>c.send(JSON.stringify({hi:hello()}));
+    c.onmessage=e=>{if(dead||ok&&c!==ws)return;seen=Date.now();let d;try{d=JSON.parse(e.data)}catch{return}
+      if(d.pong){const a=sent[d.pong[0]];if(a){delete sent[d.pong[0]];const now=Date.now();samples.push({rtt:now-a,off:d.pong[1]-(a+now)/2,at:now});samples=samples.slice(-12)}return}
+      if(d.err){if(d.err==='busy')return c.close();clearTimeout(slow);if(!on.err(d.err)){dead=true;c.close()}else c.close();return}
+      if(d.code){clearTimeout(slow);ok=true;const old=ws;ws=c;born=seen;tries=0;if(old&&old!==c){old.onclose=null;old.close()}on.code(d.code);on.up(true);for(const m of out.splice(0))if(Date.now()-m[0]<8000)c.send(m[1]);sync();return}
+      if(d.s)on.state(d.s)};
+    c.onclose=()=>{clearTimeout(slow);if(dead||ok&&c!==ws)return;if(c===ws)ws=null;if(swap&&ws)return;on.up(false);clearTimeout(dt);dt=setTimeout(line,wait_(tries++))}};
+  const ping=()=>{clearTimeout(pt);if(dead)return;if(ws?.readyState===1){n++;sent={[n]:Date.now(),[n-1]:sent[n-1]};ws.send('{"ping":'+n+'}')}pt=setTimeout(ping,burst-->0?300:4000)};
+  const sync=()=>{burst=6;ping()};
+  const timer=setInterval(()=>{if(ws&&Date.now()-seen>10000){const o=ws;ws=null;o.onclose=null;o.close();on.up(false);line()}
+    else if(ws&&Date.now()-born>200000&&on.calm()){born=Date.now();line(true)}},1000); // the host cuts every line after a few minutes, so change over in a quiet moment
+  line();
+  return{send(o){const m=JSON.stringify(o);if(ws?.readyState===1)ws.send(m);else{out.push([Date.now(),m]);out=out.slice(-20)}},
+    offset:()=>samples.length?samples.reduce((a,b)=>b.rtt<a.rtt?b:a).off:null,sync,
+    check(){const was=seen;ping();setTimeout(()=>{if(!dead&&ws&&seen===was){const o=ws;ws=null;o.onclose=null;o.close();line()}else if(!dead&&!ws){tries=0;line()}},1500)}, // phone just woke or changed network
+    close(){dead=true;clearInterval(timer);clearTimeout(pt);clearTimeout(dt);ws?.close()}}}
+const offset=()=>net?.offset()??0,script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
+const link=()=>location.href.split('#')[0]+'#'+me.code;
 
+/* ---------- who am I. Each browser keeps one ID and a secret that proves it, so coming back is still the same player ---------- */
+const newId=()=>'p'+rnd(10,AZ);let myId='';
+const token=id=>{const k=store('localStorage','tb-tok')||{},v=k[id]||rnd(24,AZ);if(!k[id]){const e=Object.entries(k).slice(-9);store('localStorage','tb-tok',{...Object.fromEntries(e),[id]:v})}return store('localStorage','tb-tok')?.[id]||(token.m??={})[id]||(token.m[id]=v)};
+async function whoAmI(code,tv){ // a second tab gets its own ID, so two people can't end up sharing a seat
+  const old=store('sessionStorage','tb');if(code&&old?.code===code&&old.id){if(myId!==old.id){myId=old.id;navigator.locks?.request('tb-'+myId,()=>new Promise(()=>{})).catch(()=>{})}return myId}
+  if(tv)return newId();const id=store('localStorage','tb-id')||newId();if(id===myId)return id;
+  const free=!navigator.locks||await new Promise(ok=>navigator.locks.request('tb-'+id,{ifAvailable:true},l=>{ok(!!l);if(l)return new Promise(()=>{})}).catch(()=>ok(true)));
+  if(!free)return newId();store('localStorage','tb-id',id);return myId=id;
+}
+const LAST=()=>{const l=store('localStorage','tb-last');return l&&Date.now()-l.at<12*36e5?l:null}; // the room this phone was last in
+const joinGame=(code,name,tv=false)=>enter({code,name,tv,av:store('localStorage','tb-av')??-1});
+async function enter({code='',name,tv,av,create,files=[]}){
+  const id=await whoAmI(code,tv),mine=me={id,tok:token(id),code,name,av,tv:tv?1:0,mic:0};net?.close();S=null;awake();unlock();note='';lastK='';
+  app.innerHTML=`${top_(code?'Room '+esc(code):'New game',esc(name))}<div class="stage">${code?tiles(code):''}<h2>${code?'Finding the room':'Opening the room'}</h2>${dots}<p id="hint"></p><button id="leave">Cancel</button></div>`;mood('rays');$('#leave').onclick=()=>home();
+  setTimeout(()=>{if(me===mine&&!S&&$('#hint'))$('#hint').textContent='Still trying. Check that this phone is online.'},6000);
+  net=connect(()=>({id:me.id,tok:me.tok,name:me.name,av:me.av,tv:me.tv,...(me.code?{code:me.code}:{create})}),{
+    code(c){if(me!==mine)return;const first=!me.code||!me.in;me.code=c;me.in=1;store('sessionStorage','tb',{code:c,name:me.name,tv,id:me.id});if(!tv)store('localStorage','tb-last',{code:c,name:me.name,at:Date.now(),own:create?1:LAST()?.code===c?LAST().own:0});if(first&&files.length)upload(files);if(me.mic)net.send({mic:me.mic})},
+    state(s){if(me===mine)onState(s)},up(ok){if(me===mine&&(S||!ok&&me.in))say(ok?'':'Reconnecting. Your points are safe.')},
+    calm:()=>S&&['lobby','judge','reveal','end'].includes(S.ph),
+    err(e){if(me!==mine)return;if(e==='taken'&&!me.again){me.again=1;me.id=myId=newId();me.tok=token(me.id);if(!tv)store('localStorage','tb-id',me.id);return true}
+      if(e==='noroom'||e==='kicked'||e==='full')store('localStorage','tb-last',null);if(e==='kicked'){store('localStorage','tb-id',null);myId=''}
+      setTimeout(()=>home({noroom:'There is no room '+me?.code+'. Check the code and try again.',kicked:'You were removed from that room.',full:'That room is full. It holds up to '+MAXP+' players.',nodb:'The game server has no database yet, so rooms can\'t open.'}[e]||'Could not join that room. Try again.'),0)}});
+}
+let sending=0;async function upload(files){ // your own pictures, so every phone can show them
+  sending+=files.length;for(const[b,f]of files){try{const x=await Fun.get(b);if(x)for(let i=0;i<3;i++){const r=await fetch(`/api/clip?k=${f}&room=${me.code}`,{method:'POST',body:x}).catch(()=>0);if(r&&(r.ok||r.status===409))break;await sleep(800)}}catch{}sending--;if(S&&!editing)draw_()}
+}
+/* ---------- a new state from the server ---------- */
+function onState(s){
+  const was=S,moved=!was||was.r!==s.r||was.ph!==s.ph;S=s;
+  if(s.bye){store('localStorage','tb-last',null);return home('That game has been closed.')}
+  if(moved&&was&&s.adm&&s.ph!=='lobby'||s.ph==='ready')editing=editing&&s.adm===2&&s.ph==='lobby'?editing:false;
+  if(!was||was.r!==s.r)clearSound();
+  if(s.im&&me.have!==s.im.id){me.have=s.im.id;const id=s.im.id,r=s.r;Fun.preload(src(s.im)).then(async ok=>{for(let i=0;!ok&&i<3;i++){await sleep(700);ok=await Fun.preload(src(s.im))}if(S?.r===r){net?.send({have:id});if(!editing)draw_()}})}
+  if(!me.tv&&s.m==='v'&&s.ph==='check'&&s.due?.includes(me.id)&&sentFor!==s.r){sentFor=s.r;record(s)}
+  if((s.pick||s.ch)&&clip?.r===s.r&&!clip.up){clip.up=1;fetch(`/api/clip?k=${clip.f}&room=${me.code}`,{method:'POST',body:Voice.squeeze(clip.pcm)}).catch(()=>{clip.up=0})}
+  if(s.snd&&['check','reveal'].includes(s.ph))gather(s);
+  if(s.adm===2&&s.q&&was?.q!==s.q)store('localStorage','tb-used',[...(store('localStorage','tb-used')||[]).filter(x=>x!==s.q),s.q].slice(-400));
+  const loud=s.adm||me.tv;
+  if(was){
+    if(moved&&s.ph==='judge'&&loud||s.ph==='judge'&&loud&&was.cur!==s.cur&&s.cur){Fun.sfx.buzz(P_(s.cur)?.[5]);navigator.vibrate?.(120)}
+    if(s.out.length>was.out.length&&s.r===was.r&&loud)Fun.sfx.wrong();
+    if(s.ph==='reveal'&&s.win&&s.win!==(was.ph==='reveal'?was.win:'')){if(loud)Fun.sfx.right();if(loud&&s.solo||s.win===me.id)Fun.confetti(s.st?.[1]>2?160:70)}
+    if(moved&&s.ph==='end'){if(loud)Fun.sfx.win();if(me.tv||s.solo&&s.adm||(P_(me.id)?.[2]??-1)>=Math.max(...s.pl.map(p=>p[2])))Fun.confetti(200)}
+    if(s.cd&&was.cd!==s.cd&&s.ph==='ready'&&loud)for(const i of[2700,1800,900])setTimeout(()=>{if(S?.cd===s.cd&&S.ph==='ready')Fun.sfx.tick()},Math.max(0,s.cd-offset()-i-Date.now()));
+    if(moved&&s.ph==='open'&&s.m==='v'&&s.adm&&was.ph!=='judge')ding();
+  }
+  const vk=s.vid&&s.adm&&s.ph!=='end'?s.r+(s.vid.y||s.vid.v||''):'';if(vk!==onScreen){onScreen=vk;vk&&(s.vid.y||s.vid.v)?screenOn(s.vid):screenOff()}
+  if(s.ph==='reveal')$('#screen').classList.remove('hide');
+  if(!editing&&!playing)draw_();
+}
+let onScreen='';
+const P_=id=>S.pl.find(p=>p[0]===id);
 /* ---------- home ---------- */
 function home(msg=''){
-  net?.close();net=null;role=null;if(CANTALK)Voice.micOff();mood('rays');lastK='';app.classList.remove('in');screenOff();store('sessionStorage','tb',null);note=msg;
+  net?.close();net=null;S=me=null;editing=edit=false;hush();if(CANTALK)Voice.micOff();mood('rays');lastK='';app.classList.remove('in');screenOff();store('sessionStorage','tb',null);note=msg;
   let face=store('localStorage','tb-av');if(!Number.isInteger(face)||!Fun.AV[face])face=Math.random()*Fun.AV.length|0;
-  const h=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'',old=store('localStorage','tb-host'),last=LAST();
-  app.innerHTML=`<div class="hero"><div><h1>Trivia buzzers</h1><p>One phone hosts. Everyone else plays from theirs.</p></div><div class="house"><button class="demo" id="demo" type="button">Try the buzzer</button></div></div><claude-share></claude-share><div id="note" class="err" role="status">${esc(msg)}</div>
-  ${last?`<button class="main good" id="back2">Rejoin room ${esc(last.code)} as ${esc(last.name)}</button>`:''}
+  const h=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'',last=LAST();
+  app.innerHTML=`<div class="hero"><div><h1>Trivia buzzers</h1><p>Everyone plays from their own phone.</p></div><div class="house"><button class="demo" id="demo" type="button">Try the buzzer</button></div></div><div id="note" class="err" role="status">${esc(msg)}</div>
+  ${last?`<button class="main good" id="back2">${last.own?'Go back to your room '+esc(last.code):'Rejoin room '+esc(last.code)+' as '+esc(last.name)}</button>`:''}
   <form class="card" id="join"><h2>${h?'Join room '+esc(h.toUpperCase()):'Join a room'}</h2>
   <label ${h?'hidden':''}>Room code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 letters" value="${esc(h.toUpperCase())}"></label>
   <label>Your name or team<input id="name" maxlength="16" autocomplete="nickname" value="${esc(store('localStorage','tb-name')||'')}"></label>
   <div class="avs" role="group" aria-label="Pick your character. Each has its own buzzer sound.">${Fun.AV.map((a,i)=>`<button type="button" data-av="${i}" aria-pressed="${i===face}">${a}</button>`).join('')}</div>
   <button class="main">Get my buzzer</button><button type="button" id="tv" ${h?'hidden':''}>Use this as the big screen</button></form>${h?'<button type="button" id="other">Different room, or host a game</button>':''}
-  <div class="card" ${h?'hidden':''}><h2>Run the night</h2><button id="host">Host a new game</button>${old?`<button id="resume">Resume room ${esc(old.code)}</button>`:''}</div><span></span>`;
+  <div class="card" ${h?'hidden':''}><h2>Run the night</h2><p class="sm">You can run the game and still play in it.</p><button id="host">Start a new game</button></div><span></span>`;
   $('#join').onsubmit=e=>{e.preventDefault();const c=$('#code').value.trim().toUpperCase(),n=$('#name').value.trim();
     if(!/^[A-Z]{4}$/.test(c))return say('Enter the 4-letter code from the host.');if(!n)return say('Enter a name so the host knows who buzzed.');
     store('localStorage','tb-name',n);store('localStorage','tb-av',face);joinGame(c,n)};
   app.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{face=+b.dataset.av;Fun.wake();Fun.sfx.buzz(face);app.querySelectorAll('[data-av]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#tv').onclick=()=>{const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c))return say('Enter the room code first, then use this as the big screen.');joinGame(c,'',true)};
   $('#demo').onclick=()=>{Fun.wake();Fun.sfx.buzz(face);navigator.vibrate?.(60);Fun.confetti(50)};
-  $('#host').onclick=()=>{store('localStorage','tb-host',null);G=null;setup()};
+  $('#host').onclick=()=>setup();
   if($('#back2'))$('#back2').onclick=()=>joinGame(last.code,last.name);
   if($('#other'))$('#other').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);home()};
-  if(old)$('#resume').onclick=()=>hostGame(old);
 }
 
 /* ---------- host ---------- */
-let editing=false,G=null,S=null,undo=[],edit=false,graceT=0,links=new Map(),heard={};
-const unlock=()=>{try{Fun.wake()}catch{}};
+let editing=false,edit=false;
+const unlock=()=>{try{Fun.wake();if(!snd.ok){snd.ok=1;snd.src=URL.createObjectURL(Voice.wav(new Int16Array(160)));snd.play().catch(()=>snd.ok=0)}}catch{}}; // phones only allow sound after a tap
 function setup(){
   editing=true;mood('');scrollTo(0,0);
-  const o={src:'packs',packs:Object.keys(PACKS).filter(p=>!PICS.includes(p)||!HOSTED),n:10,cost:false,hold:false,own:'',how:'talk',secs:10,lv:[1,2,3],each:false,per:{},cd:true,zoom:false,dbl:true,...store('localStorage','tb-setup')};
+  const o={play:'yes',src:'packs',packs:Object.keys(PACKS),n:10,cost:false,hold:false,own:'',how:'talk',secs:10,lv:[1,2,3],each:false,per:{},cd:true,zoom:false,dbl:true,...store('localStorage','tb-setup')};
   o.packs=o.packs.filter(c=>bank(c).length);
-  let more=false;const levels=c=>o.each&&o.per[c]?o.per[c]:o.lv,fits=()=>o.packs.flatMap(c=>bank(c).filter(q=>levels(c).includes(q[2])).map(q=>[c,...q]));
+  let more=false,name=S?.pl.find(p=>p[0]===me?.id)?.[1]||store('localStorage','tb-name')||'',face=store('localStorage','tb-av');if(!Number.isInteger(face)||!Fun.AV[face])face=Math.random()*Fun.AV.length|0;const levels=c=>o.each&&o.per[c]?o.per[c]:o.lv,fits=()=>o.packs.flatMap(c=>bank(c).filter(q=>levels(c).includes(q[2])).map(q=>[c,...q]));
   const pr=(k,v,l)=>`<button type="button" data-k="${k}" data-v="${esc(v)}" aria-pressed="${k==='packs'?o.packs.includes(v):String(o[k])===String(v)}">${l}</button>`;
   const talk=()=>CANTALK&&o.how==='talk';
   const draw=()=>{app.innerHTML=`<div class="row sp"><h2>Set up the game</h2><button id="back">Back</button></div><div id="note" class="err" role="status"></div>
+  <div class="card"><b>Are you playing too?</b><div class="row wrap">${pr('play','yes','Run it and play')}${pr('play','no','Just run it')}</div><p class="sm">${o.play==='yes'?'You see each answer when everyone else does.':'You see the answers and make the calls.'}</p>
+  ${o.play==='yes'?`<label>Your name or team<input id="myname" maxlength="16" autocomplete="nickname" value="${esc(name)}"></label><div class="avs" role="group" aria-label="Pick your character">${Fun.AV.map((a,i)=>`<button type="button" data-av="${i}" aria-pressed="${i===face}">${a}</button>`).join('')}</div>`:''}</div>
   ${CANTALK?`<div class="card"><b>How players answer</b><div class="row wrap">${pr('how','talk','Say it out loud')}${pr('how','buzz','Hit a buzzer')}</div>
   ${talk()?`<b>Seconds to answer</b><div class="row wrap">${[5,10,15,20].map(n=>pr('secs',n,n)).join('')}</div>`:''}</div>`:''}
   <div class="card"><b>Questions</b><div class="row wrap">${pr('src','packs','Ready-made')}${pr('src','own','My own')}${pr('src','none','Buzzers only')}</div>
   ${o.src==='packs'?`<b>Categories</b><div class="row wrap">${[...Object.keys(PACKS),...Object.keys(CATS())].map(p=>pr('packs',p,esc(p))).join('')}</div><div class="row"><button type="button" id="all">${o.packs.length?'Clear all':'Pick all'}</button><button type="button" id="new">Make a new category</button></div>
   <b>Difficulty</b>${o.each?o.packs.map(c=>`<div class="row sp wrap"><span class="sm">${esc(c)}</span><span class="row lv">${[1,2,3].map(d=>`<button type="button" data-per="${esc(c)}" data-d="${d}" aria-pressed="${levels(c).includes(d)}">${LV[d]}</button>`).join('')}</span></div>`).join(''):`<div class="row wrap">${[1,2,3].map(d=>`<button type="button" data-lv="${d}" aria-pressed="${o.lv.includes(d)}">${LV[d]}</button>`).join('')}</div>`}
   <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length} questions match${fits().length<o.n?', so the game will be '+fits().length+' long':''}.</p>`
-  :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label><p class="sm">Accept more than one answer with a semicolon: Steven Spielberg; Spielberg</p>`
-  :`<p>You ask the questions out loud. ${talk()?'Recordings still line up on the timeline, but you pick the winner, because the game has no answer to listen for.':'Phones show only the buzzer and the scores.'}</p>`}</div>
+  :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label><p class="sm">Accept more than one answer with a semicolon: Steven Spielberg; Spielberg${o.play==='yes'?'. You sit out questions you wrote yourself.':''}</p>`
+  :`<p>You ask the questions out loud. ${talk()?'You pick the winner from the recordings, because the game has no answer to listen for.':'Phones show only the buzzer and the scores.'}</p>`}</div>
   <details class="card" id="more" ${more?'open':''}><summary>More options</summary><label class="check"><input type="checkbox" id="cd" ${o.cd?'checked':''}>3-2-1 countdown before each question</label>
   <label class="check"><input type="checkbox" id="dbl" ${o.dbl?'checked':''}>Last question is worth double</label>
   <label class="check"><input type="checkbox" id="zoom" ${o.zoom?'checked':''}>Pictures start zoomed in and slowly pull back</label>
   <label class="check"><input type="checkbox" id="hold" ${o.hold?'checked':''}>${talk()?'Keep mics off until I open them':'Keep buzzers locked until I open them'}</label>
   ${talk()?'':`<label class="check"><input type="checkbox" id="cost" ${o.cost?'checked':''}>Wrong answers lose ${POINTS/2} points</label>`}</details>
-  <div class="act"><button class="main" id="go">${G?'Start a new game':'Open the room'}</button></div>`;
+  <div class="act"><button class="main" id="go">${S?'Start a new game':'Open the room'}</button></div>`;
   const save=()=>store('localStorage','tb-setup',o);
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const{k,v}=b.dataset;if(k==='packs')o.packs=o.packs.includes(v)?o.packs.filter(x=>x!==v):[...o.packs,v];else o[k]=k==='n'||k==='secs'?+v:v;save();draw()});
   const flip=(l,d)=>{const n=l.includes(d)?l.filter(x=>x!==d):[...l,d].sort();return n.length?n:l};
   app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{o.lv=flip(o.lv,+b.dataset.lv);save();draw()});
   app.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{const c=b.dataset.per;o.per[c]=flip(levels(c),+b.dataset.d);save();draw()});
+  app.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{face=+b.dataset.av;Fun.wake();Fun.sfx.buzz(face);app.querySelectorAll('[data-av]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  if($('#myname'))$('#myname').oninput=e=>name=e.target.value;
   if($('#each'))$('#each').onchange=e=>{o.each=e.target.checked;save();draw()};
   if($('#all'))$('#all').onclick=()=>{o.packs=o.packs.length?[]:[...Object.keys(PACKS),...Object.keys(CATS())];save();draw()};
   if($('#new'))$('#new').onclick=()=>maker(c=>{if(c){o.packs=[...o.packs.filter(x=>x!==c),c];save()}draw()});
   if($('#more'))$('#more').ontoggle=e=>more=e.target.open;
   for(const k of['hold','cost','cd','zoom','dbl'])if($('#'+k))$('#'+k).onchange=e=>{o[k]=e.target.checked;save()};
   if($('#own'))$('#own').oninput=e=>{o.own=e.target.value;save()};
-  $('#back').onclick=()=>{editing=false;G?hostDraw():home()};
-  $('#go').onclick=()=>{unlock();let qs=[],spare=[];
+  $('#back').onclick=()=>{editing=false;S?draw_():home()};
+  $('#go').onclick=()=>{unlock();let qs=[],spare=[];const play=o.play==='yes';name=name.trim();if(play&&!name){say('Enter your name, since you are playing.');$('#myname').focus();return}
     if(o.src==='packs'){if(!o.packs.length)return say('Pick at least one category.');const used=new Set(store('localStorage','tb-used')||[]),all=shuffle(fits()).sort((a,b)=>used.has(a[1])-used.has(b[1]));if(!all.length)return say('No questions match. Pick more categories or difficulties.');qs=shuffle(all.slice(0,o.n));spare=all.slice(o.n)}
     if(o.src==='own'){qs=o.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|');return['',(i<0?l:l.slice(0,i)).trim().slice(0,240),(i<0?'':l.slice(i+1)).trim().slice(0,120)]});if(!qs.length)return say('Add at least one question.')}
-    editing=false;const g={spare,cd:o.cd,zoom:o.zoom,dbl:o.dbl,code:G?.code||rnd(4,'BCDFGHJKLMNPQRSTVWXZ'),qs,cost:o.cost,hold:o.hold,secs:o.secs,open:0,seq:(S?.r||0),S:{ph:'lobby',z:o.zoom,m:talk()?'v':'b',r:S?.r||0,n:0,N:qs.length,cat:'',q:'',a:'',pl:(S?.pl||[]).map(p=>[p[0],p[1],0,p[3],p[4],p[5]]),bz:[],cur:'',out:[],win:'',kick:S?.kick||[],pong:{}}};
-    if(G){G=g;S=g.S;undo=[];push()}else hostGame(g)}};
+    // [category, question, answer, difficulty, picture or video, written by the person running it]
+    const files=[],pack=q=>{let m=q[5]||0;if(m&&m.b){const f=rnd(20,AZ);files.push([m.b,f]);m={f}}return[q[0],q[1],q[2],q[3]||0,m,o.src==='own'||!PACKS[q[0]]&&!q[4]?1:0]};
+    const g={qs:qs.map(pack),spare:spare.slice(0,40).map(pack),cd:o.cd,zoom:o.zoom,dbl:o.dbl,cost:o.cost,hold:o.hold,secs:o.secs,talk:!!talk(),play,name,av:face};
+    if(play){store('localStorage','tb-name',name);store('localStorage','tb-av',face)}
+    editing=false;edit=false;if(S){me.name=play?name:'Host';me.av=face;act('again','',{g});upload(files);draw_()}else enter({create:g,name:play?name:'Host',av:face,files})}};
   draw();
 }
 /* ---------- host: make a category ---------- */
@@ -220,113 +256,27 @@ function maker(back){
   }
   draw();
 }
-async function hostGame(g){
-  unlock();Fun.wake();G=g;S=g.S;undo=[];links=new Map();role='host';S.away=0;S.pl.forEach(p=>p[3]=0);S.pong={};
-  store('sessionStorage','tb',{role});awake();mood('rays');app.innerHTML=`<div id="note" class="err" role="status"></div><div class="stage"><h1>Opening the room</h1>${dots}</div>`;
-  try{net=await open_(G.code,true,{player:onPlayer,left:onLeft});lost=S.ph==='check';if(S.ph==='ready')begin();if(S.m==='v'&&S.ph==='open')armStop();if(S.ph==='open'&&S.bz.length)resolve();else push()}catch(e){home(e.message)}
-}
-function push(){store('localStorage','tb-host',G);net?.push(S);if(!editing)hostDraw()}
-const P_=id=>S.pl.find(p=>p[0]===id);
-function onPlayer(conn,p){
-  if(p?.want&&S?.im&&p.want===S.im.id&&blobs[p.want]){const k=conn.peer+p.want;if(!gave.has(k)){gave.add(k);net.to(conn,{media:p.want,data:blobs[p.want],type:'image/jpeg'})}}
-  if(p?.tv){if(Number.isInteger(p.ping)&&/^p[a-z0-9]{8,12}$/.test(p.id)){S.pong={...S.pong,[p.id]:[p.ping,Date.now()]};net?.push(S)}return}
-  if(p&&p.have&&p.id)has[p.id]=p.have;
-  if(p?.clip||p?.heard)return onSound(conn,p);
-  if(!p||typeof p.id!=='string'||!/^p[a-z0-9]{8,12}$/.test(p.id)||S.kick.includes(p.id))return;
-  let me=P_(p.id),dirty=false;const now=Date.now();
-  const raw=String(p.name||'Player').trim().slice(0,16)||'Player',unique=()=>{let n=raw,i=2;while(S.pl.some(x=>x!==me&&x[1].toLowerCase()===n.toLowerCase()))n=raw.slice(0,13)+' '+i++;return n};G.raw??={};
-  if(!me){ // someone who has been gone a while and comes back on another phone or browser with the same name gets their seat back
-    const seat=S.pl.find(x=>!x[3]&&x[1].toLowerCase()===raw.toLowerCase()&&now-(heard[x[0]]||0)>15000);
-    if(seat){const was=seat[0];S=G.S=JSON.parse(JSON.stringify({...S,pong:{}}).replaceAll(was,p.id));me=P_(p.id);dirty=true}}
-  if(me&&G.raw[p.id]&&G.raw[p.id]!==raw){me[1]=unique();dirty=true}G.raw[p.id]=raw;
-  if(me&&Number.isInteger(p.av)&&p.av>=0&&me[5]!==p.av){me[5]=p.av;dirty=true}
-  if(!me){if(S.pl.length>=MAXP)return;const n=unique();
-    S.pl.push(me=[p.id,n,0,1,0,Number.isInteger(p.av)?p.av:-1]);dirty=true}
-  links.set(p.id,conn);heard[p.id]=now;if(!me[3]){me[3]=1;dirty=true}
-  const mic=[0,1,2,3].includes(p.mic)?p.mic:0;if(me[4]!==mic){me[4]=mic;dirty=true}
-  const b=p.buzz;
-  if(b&&S.m!=='v'&&b.r===S.r&&(S.ph==='open'||S.ph==='judge')&&!S.bz.some(x=>x[0]===p.id)){
-    let t=Number.isFinite(b.t)?b.t:now;t=Math.round(Math.min(now,Math.max(t,G.open,now-8000)));
-    S.bz=[...S.bz,[p.id,t]].sort((x,y)=>x[1]-y[1]);
-    if(S.ph==='judge')dirty=true;else if(!graceT)graceT=setTimeout(resolve,GRACE);
-  }
-  const g=p.ping;
-  if(Number.isInteger(g)&&S.pong[p.id]?.[0]!==g){S.pong={...S.pong,[p.id]:[g,now]};if(!dirty)net?.push(S)}
-  if(dirty)push();
-}
-// phones that sleep or drop off wifi often never say goodbye, so 12 s of silence counts as leaving
-setInterval(()=>{if(role!=='host'||!net)return;let d=false;for(const p of S.pl)if(p[3]&&Date.now()-(heard[p[0]]||0)>12000){p[3]=0;d=true}if(d)push()},3000);
-function onLeft(conn){if(!S)return;for(const[id,c]of links)if(c===conn){links.delete(id);due.delete(id);const p=P_(id);if(p)p[3]=0;const{[id]:_,...r}=S.pong;S.pong=r;push()}}
-function nextUp(){return S.bz.find(b=>!S.out.includes(b[0]))}
-function resolve(){clearTimeout(graceT);graceT=0;if(S.ph!=='open')return;const b=nextUp();if(!b)return;S.ph='judge';S.cur=b[0];Fun.sfx.buzz(P_(b[0])?.[5]);navigator.vibrate?.(120);push()}
-const snap=()=>{undo.push(JSON.stringify({...S,pong:0}));undo=undo.slice(-20)};
-let cdT=0,blobs={},gave=new Set(),has={};
-const pts=()=>S.x2?POINTS*2:POINTS;
-function win(id){P_(id)[2]+=pts();S.st=S.st&&S.st[0]===id?[id,S.st[1]+1]:[id,1];Fun.sfx.right();Fun.confetti(S.st[1]>2?160:70)}
-async function media(q){ // question's picture or video -> what the phones and the big screen need
-  const m=q?.[5];if(!m)return{};if(m.y||m.v)return{vid:m};
-  if(m.w){const w=await Fun.wiki(m.w);return w?{im:{id:w.u,u:w.u,cr:w.cr}}:{bad:1}}
-  if(m.b){const b=await Fun.get(m.b).catch(()=>0);if(!b)return{bad:1};blobs={[m.b]:await b.arrayBuffer()};return{im:{id:m.b,own:1},b}}
-  return m.u?{im:{id:m.u,u:m.u}}:{};
-}
-async function begin(){ // get the picture onto every phone, count down, then show the question to everyone at once
-  const r=S.r,q=G.qs[S.n-1]||['','',''],live=()=>S&&S.r===r&&S.ph==='ready';push();
-  const m=await media(q);if(!live())return;if(m.bad)return act.skip();
-  if(m.im){S.im=m.im;if(m.b){pix[m.im.id]??=URL.createObjectURL(m.b)}push();const t=Date.now();if(!await Fun.preload(src(S.im))&&live()&&!m.b)return act.skip();
-    while(live()&&Date.now()-t<5000&&S.pl.some(p=>p[3]&&has[p[0]]!==m.im.id))await sleep(120)}
-  if(!live())return;media(G.qs[S.n]).then(x=>{if(x.im?.u)Fun.preload(x.im.u)}).catch(()=>{}); // fetch the next one early
-  const go=()=>{if(!live())return;S.q=q[1];S.vid=m.vid?{k:m.vid.y?'video':m.vid.k}:0;if(m.vid)screenOn(m.vid);if(G.hold){S.ph='read';push()}else act.open()};
-  if(!G.cd)return go();S.cd=Date.now()+2700;push();for(const i of[0,900,1800])setTimeout(()=>{if(live())Fun.sfx.tick()},i);clearTimeout(cdT);cdT=setTimeout(go,2700);
-}
+/* ---------- videos and sound play on the phone that runs the game ---------- */
 async function screenOn(m){ // plays on the host's phone, outside the redrawn area so it never restarts
   const e=$('#screen');e.hidden=false;e.className='';
   if(m.y){e.innerHTML=`<iframe allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" title="Video for this question" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(m.y)}?playsinline=1&rel=0&autoplay=1&start=${+m.s||0}"></iframe><label class="check"><input type="checkbox" id="hid">Hide the picture, sound only</label>`;$('#hid').onchange=x=>e.classList.toggle('hide',x.target.checked)}
   else{const b=await Fun.get(m.v).catch(()=>0);if(!b||e.hidden)return;const v=document.createElement(m.k==='audio'?'audio':'video');v.controls=true;v.playsInline=true;v.src=URL.createObjectURL(b);e.replaceChildren(v);v.play().catch(()=>{})}
 }
 function screenOff(){const e=$('#screen');if(!e)return;const v=e.querySelector('video,audio');if(v){v.pause();URL.revokeObjectURL(v.src)}e.replaceChildren();e.hidden=true;e.className=''}
-const act={
-  start(){act.next()},
-  next(){clearTimeout(graceT);graceT=0;undo=[];if(S.N&&S.n>=S.N)return act.end();
-    const q=G.qs[S.n]||['','',''];if(q[1]&&S.N)store('localStorage','tb-used',[...(store('localStorage','tb-used')||[]).filter(x=>x!==q[1]),q[1]].slice(-400));Object.assign(S,{n:S.n+1,r:S.r+1,cat:q[0],lv:q[3]||0,q:'',a:'',g:0,rk:0,bz:[],cur:'',out:[],win:'',im:0,vid:0,x2:!!(G.dbl&&S.N>1&&S.n+1===S.N),ph:'ready',cd:0});clearSound();screenOff();begin()},
-  open(){S.ph='open';S.o=G.open=Date.now();if(S.m==='v'){S.e=S.o+G.secs*1000;armStop();ding()}push()},
-  stop(){clearTimeout(stopT);if(S.ph!=='open'||S.m!=='v')return;S.ph='check';S.c=Date.now();S.g=Voice.parts((G.qs[S.n-1]||[])[2]||'');
-    due=new Set(S.pl.filter(p=>p[3]&&p[4]).map(p=>p[0]));clearTimeout(lateT);lateT=setTimeout(()=>{due.clear();if(S?.ph==='check'&&!editing)hostDraw()},30000);push()},
-  award(id){snap();S.win=id;win(id);const v=ruling();S.rk=v.map(x=>[x.id,Math.round(x.t-v[0].t)]);act.show()},
-  play(id){playing===id?hush():play(id)},
-  zoom(){wide=!wide;hush()},
-  right(){snap();win(S.cur);S.win=S.cur;act.show()},
-  wrong(){snap();const p=P_(S.cur);if(G.cost)p[2]-=POINTS/2;S.out=[...S.out,S.cur];Fun.sfx.wrong();const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open';
-    if(!b&&S.pl.filter(x=>x[3]).every(x=>S.out.includes(x[0])))act.show();else push()},
-  skip(){ // swap in a spare question, or shorten the game when there are none left
-    clearTimeout(stopT);clearTimeout(cdT);const had=G.qs.length;if(S.N){const x=G.spare?.shift();if(x)G.qs[S.n-1]=x;else{G.qs.splice(S.n-1,1);S.N--}}S.n--;if(S.N===0&&G.qs.length===0&&had)return act.end();act.next()},
-  reveal(){snap();act.show()},
-  show(){clearTimeout(graceT);graceT=0;S.ph='reveal';clearTimeout(stopT);S.a=shown((G.qs[S.n-1]||[])[2]);if(!S.win)S.st=0;$('#screen').classList.remove('hide');push()},
-  undo(){const s=undo.pop();if(!s)return;const o=JSON.parse(s);o.pl=o.pl.map(p=>[p[0],p[1],p[2],P_(p[0])?.[3]||0,P_(p[0])?.[4]||0,p[5]]).concat(S.pl.filter(p=>!o.pl.some(x=>x[0]===p[0]))).filter(p=>!S.kick.includes(p[0]));o.pong=S.pong;Object.assign(S,o);push()},
-  end(){clearTimeout(stopT);clearTimeout(cdT);screenOff();hush();S.ph='end';S.cur='';S.im=0;push();Fun.sfx.win();if(S.pl.length)Fun.confetti(200)},
-  edit(){edit=!edit;hostDraw()},
-  again(){edit=false;setup()},
-  close(){if(!act.sure){act.sure=setTimeout(()=>{act.sure=0;hostDraw()},4000);return hostDraw()}clearTimeout(act.sure);act.sure=0;store('localStorage','tb-host',null);clearTimeout(stopT);clearTimeout(cdT);clearSound();S.bye=1;net?.push(S);const n=net;net=null;setTimeout(()=>n?.close(),600);G=S=null;home()},
-  up(id){P_(id)[2]+=5;push()},down(id){P_(id)[2]-=5;push()},
-  kick(id){S.kick=[...S.kick,id].slice(-20);S.pl=S.pl.filter(p=>p[0]!==id);S.bz=S.bz.filter(b=>b[0]!==id);due.delete(id);delete clips[id];if(S.cur===id){const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open'}push()}
-};
+/* ---------- running the game ---------- */
+let sure='',sureT=0;const twice=k=>{if(sure===k){sure='';clearTimeout(sureT);return true}sure=k;clearTimeout(sureT);sureT=setTimeout(()=>{sure='';if(S&&!editing)draw_()},4000);draw_()};
+const act=(a,i,x={})=>net?.send({act:a,...(i?{i}:{}),...(['up','down','kick','crown','close','again','undo'].includes(a)?{}:{r:S.r,ph:S.ph}),...x});
+const mine_={edit(){edit=!edit;draw_()},play(id){playing===id?hush():play(id)},zoom(){wide=!wide;hush();draw_()},again(){setup()},challenge(){net.send({challenge:1})},
+  close(){if(twice('close')){act('close')}},crown(i){if(twice('crown'+i)){edit=false;act('crown',i)}},right(){act('right',S.cur)},wrong(){act('wrong',S.cur)}};
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!S||!me)return;const{a,i}=b.dataset;if(Date.now()<calm&&!['play','zoom','edit','up','down','kick','crown'].includes(a))return;unlock();mine_[a]?mine_[a](i):act(a,i)});
 
-/* ---------- host: spoken answers ---------- */
-let lost=false,stopT=0,lateT=0,due=new Set(),clips={},wide=false,playing='',playFrom=0,view=[0,1000];
+/* ---------- spoken answers: the timeline ---------- */
+let clips={},clip=null,wide=false,playing='',playFrom=0,view=[0,1000];
 const snd=new Audio();snd.onended=()=>hush();
 function ding(){try{const c=Voice.chirp();snd.pause();snd.src=URL.createObjectURL(Voice.wav(Int16Array.from(c,x=>x*26000)));snd.volume=1;snd.play().catch(()=>{})}catch{}}
-function armStop(){clearTimeout(stopT);stopT=setTimeout(()=>act.stop(),Math.max(0,S.e-Date.now()))}
-function clearSound(){lost=false;clips={};due.clear();clearTimeout(lateT);wide=false;playing='';snd.pause()}
-function onSound(conn,d){
-  if(!S||links.get(d.id)!==conn||d.r!==S.r||S.m!=='v'||!['check','reveal'].includes(S.ph))return;heard[d.id]=Date.now();
-  if(d.clip){if(d.none||!Number.isFinite(d.t0)){due.delete(d.id);clips[d.id]??=null}
-    else{const b=d.pcm instanceof ArrayBuffer?d.pcm:ArrayBuffer.isView(d.pcm)?d.pcm.buffer.slice(d.pcm.byteOffset,d.pcm.byteOffset+d.pcm.byteLength):null;
-      if(!b||b.byteLength<9600||b.byteLength>Voice.RATE*2*45)return;clips[d.id]={...Voice.prepare(new Int16Array(b,0,b.byteLength>>1),d.t0),hits:[],text:null};Voice.align(Object.values(clips).filter(Boolean))}}
-  else{const c=clips[d.id];if(!c)return;
-    if(Array.isArray(d.hits)){c.hits=d.hits.filter(h=>Array.isArray(h)&&h.slice(0,3).every(Number.isFinite)).slice(0,40);c.done=true;due.delete(d.id)}
-    if(typeof d.text==='string')c.text=d.text.slice(0,160);if(d.fail){c.fail=true;due.delete(d.id)}}
-  if(!playing&&!editing)hostDraw();
-}
-const ruling=()=>{const by=Object.fromEntries(Object.entries(clips).filter(([id,c])=>c&&P_(id)));return S.g?.length?Voice.verdict(by,S.g.length):[]};
+function clearSound(){clips={};wide=false;playing='';snd.pause()}
+function gather(s){ // outlines come with the state; the recordings are fetched only now that someone wants to listen
+  for(const[id,c]of Object.entries(s.snd)){const o=clips[id]??={};Object.assign(o,c,{env:o.b===c.env?o.env:Voice.unpack(c.env),b:c.env});if(o.f&&!o.pcm&&!o.busy){o.busy=1;const r=s.r;(async()=>{for(let i=0;i<14&&S?.r===r;i++){try{const x=await fetch('/api/clip?k='+o.f);if(x.ok){o.pcm=Voice.unsqueeze(new Uint8Array(await x.arrayBuffer()));if(S?.r===r&&!playing&&!editing)draw_();return}}catch{}await sleep(500+i*150)}o.lost=1;if(S?.r===r&&!editing&&!playing)draw_()})()}}}
 function setView(v){const end=(S.c||S.o+1e4)-S.o;if(wide||!v.length)return view=[-300,end];const a=v[0].t-S.o,b=Math.min(v.at(-1).t-S.o,a+3500);const span=Math.max(1600,b-a+1200);view=[Math.max(-300,a-450),Math.max(-300,a-450)+span]}
 function wave(c,hit,win){
   const[a,b]=view,N=150,st=(b-a)/N,z=c.t0+c.shift-S.o;let bars='',mark='';
@@ -335,184 +285,154 @@ function wave(c,hit,win){
   if(hit){const x=(hit.t-S.o-a)/(b-a)*300;mark=`<rect x="${x-.7}" y="0" width="1.6" height="58" fill="${win?'#12a566':'#e3242b'}"/>`}
   return`<svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label="Sound recorded by this phone">${bars}${mark}<rect class="ph" x="-5" y="0" width="1.4" height="58" fill="currentColor"/></svg>`}
 function timeline(){
-  const v=ruling(),done=S.ph==='reveal';setView(v);const pl=S.pl.filter(p=>p[4]||clips[p[0]]).sort((a,b)=>{const i=v.findIndex(x=>x.id===a[0]),j=v.findIndex(x=>x.id===b[0]);return(i<0?99:i)-(j<0?99:j)});
-  const any=Object.values(clips).some(Boolean);
-  return(any?`<div class="row">${`<button data-a="play" data-i="*">${playing==='*'?'Stop':'Play all together'}</button>`}${v.length?B('zoom',wide?'Close-up':'Whole recording'):''}</div>`:'')
-  +pl.map(p=>{const id=p[0],c=clips[id],i=v.findIndex(x=>x.id===id),h=v[i],win=done?S.win===id:i===0,e=esc(id);
-    const when=h?(i?'+'+((h.t-v[0].t)/1000).toFixed(2)+' s':'First'):c?(c.done||c.fail?'':'Listening back…'):due.has(id)?'Waiting for sound…':'No recording';
-    const about=h?(h.via?'Their own phone missed it, picked up by another. ':'')+(h.sure?'':'Sounds close, have a listen. '):c?.fail?'Couldn\'t turn this into text. ':c?.done&&S.g?.length?'Didn\'t hear the answer. ':'';
-    return`<div class="lane ${win?'win':''}"><div class="row sp"><b>${nm(p)} <span class="sm">${+p[2]||0} pts</span></b><b class="sm">${when}</b></div>${c?`<div data-w="${e}">${wave(c,h,win)}</div>`:''}${about||c?.text?`<p class="sm">${about}${c?.text?'Heard: “'+esc(c.text)+'”':''}</p>`:''}
-      <div class="row">${c?`<button data-a="play" data-i="${e}">${playing===id?'Stop':'Play'}</button>`:''}${done?'':`<button data-a="award" data-i="${e}" class="${i===0?'good':''}">Give +${pts()}</button>`}</div></div>`}).join('')
-  +(any?`<div class="ticks">${[0,.25,.5,.75,1].map(k=>`<span>${((view[0]+(view[1]-view[0])*k)/1000).toFixed(1)} s</span>`).join('')}</div>`:'');
+  const s=S,v=s.v||[],done=s.ph==='reveal',judge=s.adm;setView(v);const pl=s.pl.filter(p=>clips[p[0]]).sort((a,b)=>{const i=v.findIndex(x=>x.id===a[0]),j=v.findIndex(x=>x.id===b[0]);return(i<0?99:i)-(j<0?99:j)}),any=Object.values(clips).some(c=>c.pcm);
+  if(!pl.length)return'<p class="sm">There are no recordings for this question.</p>';
+  return`<div class="row">${any?`<button data-a="play" data-i="*">${playing==='*'?'Stop':'Play all together'}</button>`:''}${v.length?B('zoom',wide?'Close-up':'Whole recording'):''}</div>`
+  +pl.map(p=>{const id=p[0],c=clips[id],i=v.findIndex(x=>x.id===id),h=v[i],win=done?s.win===id:i===0,e=esc(id),when=h?(i?'+'+((h.t-v[0].t)/1000).toFixed(2)+' s':'First'):'';
+    const about=h?(h.via?'Their own phone missed it, picked up by another. ':'')+(h.sure?'':'Sounds close, have a listen. '):c.fail?'Couldn\'t turn this into text. ':c.done&&s.hasA?'Didn\'t hear the answer. ':'';
+    return`<div class="lane ${win?'win':''}"><div class="row sp"><b>${nm(p)} <span class="sm">${+p[2]||0} pts</span></b><b class="sm">${when}</b></div><div data-w="${e}">${wave(c,h,win)}</div>${about||c.text?`<p class="sm">${about}${c.text?'Heard: “'+esc(c.text)+'”':''}</p>`:''}
+      <div class="row">${c.pcm?`<button data-a="play" data-i="${e}">${playing===id?'Stop':'Play'}</button>`:`<span class="sm">${c.lost?'The recording didn\'t arrive.':'Fetching the recording…'}</span>`}${judge&&s.win!==id?`<button data-a="award" data-i="${e}" class="${!done&&i===0?'good':''}">Give +${pts(s)}</button>`:''}</div></div>`}).join('')
+  +`<div class="ticks">${[0,.25,.5,.75,1].map(k=>`<span>${((view[0]+(view[1]-view[0])*k)/1000).toFixed(1)} s</span>`).join('')}</div>`;
 }
+const pts=s=>s.x2?POINTS*2:POINTS;
 function play(id,from=view[0]){
-  const cs=(id==='*'?Object.values(clips):[clips[id]]).filter(Boolean);if(!cs.length)return;
-  playing=id;playFrom=Math.max(view[0],from);const u=URL.createObjectURL(Voice.wav(Voice.mix(cs,S.o+playFrom,S.o+view[1])));snd.pause();snd.src=u;snd.play().catch(()=>hush());hostDraw();requestAnimationFrame(head);
+  const cs=(id==='*'?Object.values(clips):[clips[id]]).filter(c=>c?.pcm);if(!cs.length)return;
+  playing=id;playFrom=Math.max(view[0],from);snd.pause();snd.src=URL.createObjectURL(Voice.wav(Voice.mix(cs,S.o+playFrom,S.o+view[1])));snd.play().catch(()=>hush());draw_();requestAnimationFrame(head);
 }
-function hush(){snd.pause();playing='';if(G&&!editing)hostDraw()}
+function hush(){snd.pause();if(!playing)return;playing='';if(S&&!editing)draw_()}
 function head(){if(!playing)return;const x=(playFrom+snd.currentTime*1000-view[0])/(view[1]-view[0])*300;document.querySelectorAll(playing==='*'?'.ph':`[data-w="${playing}"] .ph`).forEach(e=>e.setAttribute('x',x));requestAnimationFrame(head)}
-app.addEventListener('click',e=>{const w=e.target.closest('[data-w]');if(!w||role!=='host')return;const r=w.getBoundingClientRect();play(w.dataset.w,view[0]+(e.clientX-r.left)/r.width*(view[1]-view[0])-60)});
+app.addEventListener('click',e=>{const w=e.target.closest('[data-w]');if(!w||!clips[w.dataset.w]?.pcm)return;const r=w.getBoundingClientRect();play(w.dataset.w,view[0]+(e.clientX-r.left)/r.width*(view[1]-view[0])-60)});
 const MIC=['mic off','getting speech ready','mic ready','mic on, no speech text'];
 const gap=(i,b=S.bz)=>{if(!i)return'First';const d=b[i][1]-b[0][1];return'+'+(d/1000).toFixed(2)+' s'+(d<30?', photo finish':'')};
-const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li data-p="${esc(p[0])}" data-s="${+p[2]||0}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${nm(p)}${p[3]?role==='host'&&S?.m==='v'&&p[4]!==2?` <small>(${MIC[p[4]||0]})</small>`:'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button><button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`:''}</li>`).join('')}</ol>`};
-const pix={};const src=i=>i?.u||pix[i?.id]||'';
-const picture=(s,full)=>{const u=src(s.im);if(!s.im||!u||!/^(https:\/\/[a-z]+\.wikimedia\.org\/|pics\/\w+\.svg$|blob:)/.test(u))return'';const z=(role==='host'?G.zoom:s.z)&&!full&&s.ph!=='reveal',T=(s.e&&s.m==='v'?s.e-s.o:12000)/1000,past=s.o&&s.ph!=='read'?Math.max(0,(Date.now()+(role==='host'?0:offset()||0)-s.o)/1000):0;
+const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li data-p="${esc(p[0])}" data-s="${+p[2]||0}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${nm(p)}${p[3]?S?.adm&&S.m==='v'&&p[4]!==2?` <small>(${MIC[p[4]||0]})</small>`:'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button>${p[0]===S.own?'':`<button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`}${p[0]!==S.own&&p[3]?`<button class="crown" data-a="crown" data-i="${esc(p[0])}">${sure==='crown'+p[0]?'Tap again to hand over':'Put in charge'}</button>`:''}`:''}</li>`).join('')}</ol>`};
+const src=i=>i?.u||'';
+const picture=(s,full)=>{const u=src(s.im);if(!s.im||!u||!/^(https:\/\/[a-z]+\.wikimedia\.org\/|pics\/\w+\.svg$|\/api\/clip\?k=[a-z0-9]{20}$)/.test(u))return'';const z=s.z&&!full&&s.ph!=='reveal',T=(s.e&&s.m==='v'?s.e-s.o:12000)/1000,past=s.o&&s.ph!=='read'?Math.max(0,(Date.now()+(offset()||0)-s.o)/1000):0;
   return`<div class="pic ${z?'zoom':''}" style="--t:${T}s"><img src="${esc(u)}" alt="Picture for this question" style="${z?`animation-delay:-${past.toFixed(2)}s;${s.ph==='read'?'animation-play-state:paused;':''}transform-origin:${25+s.r*37%50}% ${25+s.r*53%50}%`:''}"></div>${s.im.cr&&s.ph==='reveal'?`<p class="sm">Photo: ${esc(s.im.cr)}</p>`:''}`};
 const extras=s=>(s.x2?'<span class="badge">Double points</span>':'')+(s.st?.[1]>2?`<span class="badge">${nm(s.pl.find(p=>p[0]===s.st[0]))}: ${+s.st[1]} in a row</span>`:'');
-function numbers(end){const e=$('.count');if(!e)return;const o=role==='player'?offset()||0:0;let was='';const f=()=>{if(!e.isConnected)return;const n=String(Math.max(1,Math.min(3,Math.ceil((end-Date.now()-o)/900))));if(n!==was){was=n;e.textContent=n;e.style.animation='none';void e.offsetWidth;e.style.animation=''}requestAnimationFrame(f)};f()}
+function numbers(end){const e=$('.count');if(!e)return;const o=offset()||0;let was='';const f=()=>{if(!e.isConnected)return;const n=String(Math.max(1,Math.min(3,Math.ceil((end-Date.now()-o)/900))));if(n!==was){was=n;e.textContent=n;e.style.animation='none';void e.offsetWidth;e.style.animation=''}requestAnimationFrame(f)};f()}
 const getReady=s=>`<div class="stage"><h2>${s.n===1?'First question':s.x2?'Last one, double points!':'Question '+ +s.n}</h2>${s.cd?'<div class="count" aria-hidden="true">3</div>':dots+`<p>${s.im?'Sending the picture to everyone':'Loading'}</p>`}<p><b>${esc(s.cat)}${LV[s.lv]?', '+LV[s.lv].toLowerCase():''}</b></p></div>`;
 const podium=pl=>{const t=[...pl].sort((a,b)=>b[2]-a[2]).slice(0,3);if(t.length<2)return'';const c=p=>p?`<div><em>${Fun.av(p[5])||'★'}</em>${esc(p[1])}<span>${+p[2]}</span></div>`:'<span></span>';return`<div class="pod">${c(t[1])}${c(t[0])}${c(t[2])}</div>`};
 const B=(a,l,c='')=>`<button data-a="${a}" class="${c}">${l}</button>`;
-function hostDraw(){
-  const q=G.qs[S.n-1]||[],who=id=>nm(P_(id)),pic=id=>Fun.av(P_(id)?.[5]),url=location.href.split('#')[0]+'#'+G.code,last=S.N&&S.n>=S.N,rec=Object.values(clips).filter(Boolean).length;
-  mood({lobby:'rays',ready:'hot rays',judge:'hot',end:'hot rays'}[S.ph]||'');
-  let act_='',h=top_('Room '+G.code,S.ph==='lobby'?S.pl.length+' joined':S.ph==='end'?'Final scores':S.N?`${S.n} of ${S.N}`:'Question '+S.n);
-  const ask=(small)=>`<div class="ask ${small?'small':''}">${meta(S)}<p class="q">${q[1]?esc(q[1]):'Ask your question out loud'}</p>${picture(S,true)}${q[2]&&!small?`<p>Answer: <b>${esc(shown(q[2]))}</b></p>`:''}</div>`;
-  const big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`,scores=S.pl.length?board(S.pl,'',edit):'<p>No players yet. They can still join with the room code.</p>',pair=(a,b)=>`<div class="row">${a}${b}</div>`;
-  if(S.ph==='lobby'){h+=`<div class="card">${tiles(G.code)}<div id="qr"></div><p class="sm" style="text-align:center">${HOSTED?'Players open this same page and enter the code.':'Scan to join, or go to <b>'+esc(url.split(/[?#]/)[0].replace(/^https?:\/\//,'').replace(/\/$/,''))+'</b>'}</p></div>
-    ${edit?board(S.pl,'',true):S.pl.length?crowd(S.pl):'<p style="text-align:center"><b>Waiting for the first player</b></p>'}${HOSTED?'':'<p class="sm" style="text-align:center">Got a TV or laptop? Open the same page on it, enter the code and choose “Use this as the big screen”.</p>'}`;act_=B('start','Start the game','main')}
-  else if(S.ph==='ready'){h+=getReady(S);act_=B('skip','Skip question')}
-  else if(S.ph==='end'){const m=Math.max(...S.pl.map(p=>p[2])),w=S.pl.filter(p=>p[2]===m);h+=big('',!w.length?'Game over':w.length>1?"It's a tie!":esc(w[0][1])+' wins!')+podium(S.pl)+`<div class="late">${scores}</div>`;act_=B('again','Play again with this room','main')}
-  else if(S.ph==='judge'){const wait=S.bz.filter(b=>b[0]!==S.cur&&!S.out.includes(b[0])),order=S.bz.length>1?`<ol>${S.bz.map((b,i)=>`<li class="${b[0]===S.cur?'me':''}"><span class="n">${who(b[0])}${S.out.includes(b[0])?', wrong':''}</span><span class="sm">${gap(i)}</span></li>`).join('')}</ol>`:'';
-    h+=big(pic(S.cur),esc(P_(S.cur)?.[1]),`<p>${wait.length?who(wait[0][0])+' is next if they miss.':'Is this right?'}</p>`)+`<div class="who" style="padding:0">${shown(q[2])?`<p class="tag">The answer is</p><p class="ans">${esc(shown(q[2]))}</p>`:'<p class="ans">Your call</p>'}</div>`+ask(true)+order+(edit?scores:'');act_=pair(B('wrong','Wrong','main'),B('right','Right +'+pts(),'good main'))}
-  else if(S.ph==='check'){const v=ruling(),n=due.size,close=v[1]&&v[1].t-v[0].t<250,w=v[0];
-    h+=big(w&&!n?pic(w.id):'',w?esc(P_(w.id)?.[1])+(n?', so far':''):n?'Listening back':lost?'Pick the winner':S.g?.length?'No one got it':'Pick the winner',
-      n?dots+`<p>Checking ${n} more phone${n>1?'s':''}</p>`:`<p>${lost?'The recordings were lost when this page reloaded.':w?(close?'Too close to be sure. Listen before you decide.':!w.sure?'It only sounds close. Have a listen.':v[1]?`${((v[1].t-w.t)/1000).toFixed(2)} s ahead of ${who(v[1].id)}`:'Said it first'):S.pl.some(p=>p[3]&&p[4])?'Play the recordings if you\'re not sure.':'Nobody has a microphone on.'}</p>`)
-      +timeline()+(lost||!rec?S.pl.map(p=>`<button data-a="award" data-i="${esc(p[0])}">Give ${nm(p)} +${pts()}</button>`).join(''):'')+ask(true)+(edit?scores:'');
-    act_=(w?`<button data-a="award" data-i="${esc(w.id)}" class="good main">Give ${who(w.id)} +${pts()}</button>`:'')+pair(B('skip','Skip question'),B('reveal','No points'))}
-  else if(S.ph==='reveal'){h+=big(S.win?pic(S.win):'',S.win?esc(P_(S.win)?.[1])+' got it!':'No points this time',`${S.a?`<p class="ans">${esc(S.a)}</p>`:''}${S.win?`<span class="plus">+${pts()}</span>`:''}`)+(S.im?ask(true):'')+scores+(S.m==='v'&&rec?`<details><summary>Listen again</summary><div style="display:grid;gap:12px">${timeline()}</div></details>`:'');act_=B('next',last?'Show the winners':'Next question','main')}
-  else{h+=ask();
-    if(S.ph==='read'){h+=`<h2>Read it out, then open ${S.m==='v'?'the mics':'the buzzers'}</h2>`;act_=B('open',S.m==='v'?'Open the mics':'Open the buzzers','main')+B('skip','Skip question')}
-    else if(S.m==='v'){h+=`<div class="time"><i></i></div><h2>Listening to everyone</h2>`;act_=B('stop','Stop and check','main')+pair(B('skip','Skip question'),B('reveal','Show the answer'))}
-    else{h+=`<h2>${S.out.length?'Still open to everyone else':'Buzzers are live'}</h2>`;act_=pair(B('skip','Skip question'),B('reveal','Show the answer'))}
-    h+=scores}
-  h+=`<div class="tools">${undo.length?B('undo','Undo last call'):''}${S.pl.length?B('edit',edit?'Done editing':'Edit players and scores'):''}${S.ph!=='lobby'&&S.ph!=='end'?B('end','End game'):''}${B('close',act.sure?'Tap again to close':'Close room')}</div><div class="act">${act_}</div>`;
-  const op=app.querySelector('details')?.open;paint(h,S.r+S.ph+S.cur);if(op)app.querySelector('details')?.setAttribute('open','');countdown(S.e);numbers(S.cd);
-  if(S.ph==='lobby'&&!HOSTED)qr(url);
+const draw_=()=>{if(S&&me)me.tv?tvDraw():S.solo&&S.adm===2?hostDraw():playDraw()};
+// The buttons for whoever is running the game. The same set whether or not they are also playing.
+function controls(s){
+  const pair=(a,b)=>`<div class="row">${a}${b}</div>`,skip=B('skip','Skip question'),see=B('reveal','Show the answer'),last=s.N&&s.n>=s.N,w=s.v?.[0],main=s.solo&&s.adm===2?'main':'';
+  if(s.ph==='lobby')return s.adm<2?'':sending?'<button class="main" disabled>Sending your pictures…</button>':B('start','Start the game','main');
+  if(s.ph==='ready')return skip;
+  if(s.ph==='read')return B('open',s.m==='v'?'Open the mics':'Open the buzzers','main')+skip;
+  if(s.ph==='open')return s.m==='v'?B('stop','Stop and check',main)+pair(skip,see):pair(skip,see);
+  if(s.ph==='judge')return s.sh||!s.hasA||s.ans||s.solo?pair(B('wrong','Wrong','main'),B('right','Right +'+pts(s),'good main')):B('show','Show the answer','main');
+  if(s.ph==='check')return s.pick?(w?`<button data-a="award" data-i="${esc(w.id)}" class="good main">Give ${nm(P_(w.id))} +${pts(s)}</button>`:'')+pair(skip,B('reveal','No points')):skip;
+  if(s.ph==='reveal')return B('next',last?'Show the winners':'Next question','main');
+  return s.adm===2?B('again','Play again with this room','main'):'';
 }
-function countdown(end){app.classList.remove('low');const i=$('.time i');if(!i)return;const full=(S||V).e-(S||V).o,o=role==='player'?offset()||0:0;const f=()=>{if(!i.isConnected)return;const left=end-Date.now()-o,p=Math.max(0,Math.min(100,left/full*100));i.style.width=p+'%';$('.house')?.style.setProperty('--p',p);app.classList.toggle('low',left<3000&&left>0);$('#mic')?.style.setProperty('--l',Math.min(1,Math.sqrt(Voice.level())*1.6).toFixed(2));requestAnimationFrame(f)};f()}
+const tools=s=>s.adm!==2?'':(s.undo?B('undo','Undo last call'):'')+(s.pl.length?B('edit',edit?'Done editing':'Players and scores'):'')+(s.ph!=='lobby'&&s.ph!=='end'?B('end','End game'):'')+(['open','judge','ready'].includes(s.ph)?'':B('close',sure==='close'?'Tap again to close':'Close room'));
+const invite=()=>`<div class="card">${tiles(me.code)}<div id="qr"></div><p class="sm" style="text-align:center">Scan to join, or go to <b>${esc(link().split(/[?#]/)[0].replace(/^https?:\/\//,'').replace(/\/$/,''))}</b></p></div>`;
+const listening=s=>{const n=s.due?.length||0;return n?`${dots}<p>Checking ${n} phone${n>1?'s':''}</p>`:dots};
+function hostDraw(){ // runs the game without playing, so this phone may see the answers
+  const s=S,who=id=>nm(P_(id)),pic=id=>Fun.av(P_(id)?.[5]);
+  mood({lobby:'rays',ready:'hot rays',judge:'hot',end:'hot rays'}[s.ph]||'');
+  let h=top_('Room '+me.code,s.ph==='lobby'?s.pl.length+' joined':s.ph==='end'?'Final scores':s.N?`${s.n} of ${s.N}`:'Question '+s.n);
+  const ask=small=>`<div class="ask ${small?'small':''}">${meta(s)}<p class="q">${s.q?esc(s.q):'Ask your question out loud'}</p>${picture(s,true)}${s.ans&&!small?`<p>Answer: <b>${esc(s.ans)}</b></p>`:''}</div>`;
+  const big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`,scores=s.pl.length?board(s.pl,me.id,edit):'<p>No players yet. They can still join with the room code.</p>';
+  if(s.ph==='lobby')h+=invite()+(edit?board(s.pl,me.id,true):s.pl.length?crowd(s.pl):'<p style="text-align:center"><b>Waiting for the first player</b></p>')+'<p class="sm" style="text-align:center">Got a TV or laptop? Open the same page on it, enter the code and choose “Use this as the big screen”.</p>';
+  else if(s.ph==='ready')h+=getReady(s);
+  else if(s.ph==='end'){const m=Math.max(...s.pl.map(p=>p[2])),w=s.pl.filter(p=>p[2]===m);h+=big('',!w.length?'Game over':w.length>1?"It's a tie!":esc(w[0][1])+' wins!')+podium(s.pl)+`<div class="late">${scores}</div>`}
+  else if(s.ph==='judge'){const wait=s.bz.filter(b=>b[0]!==s.cur&&!s.out.includes(b[0]));
+    h+=big(pic(s.cur),esc(P_(s.cur)?.[1]),`<p>${wait.length?who(wait[0][0])+' is next if they miss.':'Is this right?'}</p>`)+`<div class="who" style="padding:0">${s.ans?`<p class="tag">The answer is</p><p class="ans">${esc(s.ans)}</p>`:'<p class="ans">Your call</p>'}</div>`+ask(true)+(s.bz.length>1?order(s):'')+(edit?scores:'')}
+  else if(s.ph==='check'){const v=s.v||[],w=v[0],close=v[1]&&v[1].t-w.t<250;
+    h+=!s.pick?big('','Listening back',listening(s)):big(w?pic(w.id):'',w?esc(P_(w.id)?.[1]):s.hasA?'No one got it':'Pick the winner',`<p>${w?(close?'Too close to be sure. Listen before you decide.':!w.sure?'It only sounds close. Have a listen.':v[1]?`${((v[1].t-w.t)/1000).toFixed(2)} s ahead of ${who(v[1].id)}`:'Said it first'):s.pl.some(p=>p[3]&&p[4])?'Play the recordings if you\'re not sure.':'Nobody has a microphone on.'}</p>`)+(Object.keys(clips).length?timeline():givers(s));
+    h+=ask(true)+(edit?scores:'')}
+  else if(s.ph==='reveal')h+=big(s.win?pic(s.win):'',s.win?esc(P_(s.win)?.[1])+' got it!':'No points this time',`${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${s.win?`<span class="plus">+${pts(s)}</span>`:''}`)+(s.im?ask(true):'')+scores+(s.m==='v'&&Object.keys(clips).length?`<details><summary>Listen again</summary><div style="display:grid;gap:12px">${timeline()}</div></details>`:'');
+  else h+=ask()+(s.ph==='read'?`<h2>Read it out, then open ${s.m==='v'?'the mics':'the buzzers'}</h2>`:s.m==='v'?'<div class="time"><i></i></div><h2>Listening to everyone</h2>':`<h2>${s.out.length?'Still open to everyone else':'Buzzers are live'}</h2>`)+scores;
+  h+=`<div class="tools">${tools(s)}</div><div class="act">${controls(s)}</div>`;finish(h,s.r+s.ph+s.cur+(s.pick||0));
+}
+const order=s=>`<ol>${s.bz.map((b,i)=>`<li class="${b[0]===s.cur?'me':''}"><span class="n">${nm(P_(b[0]))}${s.out.includes(b[0])?', wrong':''}</span><span class="sm">${gap(i,s.bz)}</span></li>`).join('')}</ol>`;
+const givers=s=>s.pl.map(p=>`<button data-a="award" data-i="${esc(p[0])}">Give ${nm(p)} +${pts(s)}</button>`).join('');
+function finish(h,k){ // put it on screen, then wire up what moves
+  const op=app.querySelector('details')?.open;paint(h,k);if(op)app.querySelector('details')?.setAttribute('open','');countdown(S.e);numbers(S.cd);if($('#qr'))qr(link());
+  if($('#micon'))$('#micon').onclick=mic;const b=$('#buzz');if(b){b.onpointerdown=buzz;b.onclick=buzz}
+  if($('#leave'))$('#leave').onclick=e=>{if(e.target.dataset.s)return home();e.target.dataset.s=1;e.target.textContent='Tap again to leave'};
+}
+function countdown(end){app.classList.remove('low');const i=$('.time i');if(!i)return;const full=S.e-S.o,o=offset()||0;const f=()=>{if(!i.isConnected)return;const left=end-Date.now()-o,p=Math.max(0,Math.min(100,left/full*100));i.style.width=p+'%';$('.house')?.style.setProperty('--p',p);app.classList.toggle('low',left<3000&&left>0);$('#mic')?.style.setProperty('--l',Math.min(1,Math.sqrt(Voice.level())*1.6).toFixed(2));requestAnimationFrame(f)};f()}
 async function qr(url){try{if(!window.qrcode)await script('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js');const e=$('#qr');if(!e)return;const c=qrcode(0,'M');c.addData(url);c.make();e.innerHTML=c.createSvgTag({cellSize:4,margin:0,scalable:true})}catch{}}
-app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&role==='host'){if(Date.now()<calm&&!['play','zoom','edit','up','down','kick'].includes(b.dataset.a))return;unlock();act[b.dataset.a](b.dataset.i)}});
 
 /* ---------- player ---------- */
-let me=null,V=null,key='',sent={},samples=[],pingT=0,burst=0,buzzed=0,wasFirst=false;
-function resync(){samples=[];burst=6;clearTimeout(pingT);ping()}
-function ping(){if(role!=='player')return;me.ping=(me.ping||0)+1;sent={[me.ping]:Date.now(),[me.ping-1]:sent[me.ping-1]};net?.push({...me});pingT=setTimeout(ping,burst-->0?350:4000)}
-const offset=()=>samples.length?samples.reduce((a,b)=>b.rtt<a.rtt?b:a).off:null;
-// Each browser keeps one player ID, so closing the page and coming back is still the same player.
-// A second tab in the same browser gets its own, so two people can't end up sharing a seat.
-const newId=()=>'p'+rnd(10,'abcdefghijklmnopqrstuvwxyz0123456789');let myId='';
-async function whoAmI(code,tv){
-  const old=store('sessionStorage','tb');if(old?.code===code&&old.id){if(myId!==old.id){myId=old.id;navigator.locks?.request('tb-'+myId,()=>new Promise(()=>{})).catch(()=>{})}return myId}
-  if(tv)return newId();const id=store('localStorage','tb-id')||newId();if(id===myId)return id;
-  const free=!navigator.locks||await new Promise(ok=>navigator.locks.request('tb-'+id,{ifAvailable:true},l=>{ok(!!l);if(l)return new Promise(()=>{})}).catch(()=>ok(true)));
-  if(!free)return newId();store('localStorage','tb-id',id);return myId=id;
-}
-const LAST=()=>{const l=store('localStorage','tb-last');return l&&Date.now()-l.at<12*36e5?l:null}; // the room this phone was last in
-async function joinGame(code,name,tv=false){
-  const id=await whoAmI(code,tv);if(!tv)store('localStorage','tb-last',{code,name,at:Date.now()});
-  me={id,name,av:store('localStorage','tb-av')??-1,...(tv?{tv:1}:{})};role='player';V=null;key='';buzzed=0;
-  store('sessionStorage','tb',{role,code,name,tv,id:me.id});awake();note='';
-  app.innerHTML=`${top_('Room '+esc(code),esc(name))}<div class="stage">${tiles(code)}<h2>Finding the room</h2>${dots}<p id="hint"></p><button id="leave">Cancel</button></div>`;mood('rays');$('#leave').onclick=()=>home();
-  const mine=me;setTimeout(()=>{if(me===mine&&!V&&$('#hint')){say('');$('#hint').textContent='Still looking. Check the code with the host, and that their page is open on screen. If you are on different networks, try the same wifi.'}},6000);
-  try{const n=await open_(code,false,{state:onState});if(me!==mine||role!=='player')return n.close();net=n;resync()}catch(e){if(me===mine&&role==='player')home(e.message)}
-}
-function onState(s){
-  if(role==='player'&&s?.media&&s.media===me.want){pix[s.media]=URL.createObjectURL(new Blob([s.data],{type:'image/jpeg'}));delete me.want;got(s.media);if(V)playDraw();return}
-  if(role!=='player'||!s||!Array.isArray(s.pl))return;const now=Date.now(),g=s.pong?.[me.id];
-  if(g&&sent[g[0]]){const a=sent[g[0]];delete sent[g[0]];samples.push({rtt:now-a,off:g[1]-(a+now)/2});samples=samples.slice(-10)}
-  if(s.bye){store('localStorage','tb-last',null);return home('The host closed the room.')}
-  if(!me.tv&&!s.pl.some(p=>p[0]===me.id)){if(!me.t0)me.t0=now;else if(now-me.t0>7000)store('localStorage','tb-last',null);if(now-me.t0>7000)return home('That room is full. It holds up to '+MAXP+' players.')}
-  if(s.kick?.includes(me.id)){store('localStorage','tb-last',null);store('localStorage','tb-id',null);myId=''}
-  if(s.kick?.includes(me.id))return home('The host removed you from that room.');
-  if(!me.tv&&s.m==='v'&&s.ph==='check'&&sentFor!==s.r){sentFor=s.r;record(s)}
-  if(s.im&&me.have!==s.im.id&&asked!==s.im.id){asked=s.im.id;if(s.im.own&&!pix[s.im.id]){me.want=s.im.id;net?.push({...me})}else got(s.im.id,src(s.im))}
-  if(s.away!==V?.away&&(s.away||V))say(s.away?"The host's phone is paused. Hang on, your points are safe.":'');
-  V=s;const k=JSON.stringify({...s,pong:0});if(k!==key){key=k;playDraw()}
-}
-
-/* ---------- player: spoken answers ---------- */
-let asked='',party='',sentFor=-1,micErr='';
+let wasFirst=false,buzzed=0,sentFor=-1,micErr='',said=null,party='';
 async function mic(){
-  micErr='';const mine=me;
-  try{await Voice.micOn(()=>{me.mic=0;net?.push({...me});playDraw()});if(me!==mine||role!=='player')return Voice.micOff();me.mic=1;net?.push({...me});playDraw();
-    Voice.load().then(()=>me.mic=2,()=>me.mic=3).then(()=>{if(!Voice.micLive())me.mic=0;net?.push({...me});if(V)playDraw()})}
-  catch(e){Voice.micOff();me.mic=0;micErr=e?.name==='NotAllowedError'?'Your browser blocked the microphone. Allow it for this site in your browser settings, then tap again.':'Couldn\'t start the microphone. Close other apps using it and try again.';playDraw()}
+  micErr='';const mine=me,set=v=>{if(me!==mine)return;me.mic=v;net?.send({mic:v});if(S&&!editing)draw_()};
+  try{await Voice.micOn(()=>set(0));if(me!==mine)return Voice.micOff();set(1);Voice.load().then(()=>2,()=>3).then(v=>set(Voice.micLive()?v:0))}
+  catch(e){Voice.micOff();micErr=e?.name==='NotAllowedError'?'Your browser blocked the microphone. Allow it for this site in your browser settings, then tap again.':'Couldn\'t start the microphone. Close other apps using it and try again.';set(0)}
 }
 async function record(s){
-  const base={id:me.id,r:s.r},o=offset()||0;
+  const o=offset(),r=s.r;
   try{
-    if(!Voice.micLive())throw 0;
-    await sleep(Math.max(0,s.c-o+320-Date.now()));
-    const c=await Voice.cut(s.o-o-600,s.c-o+250);if(!c)throw 0;
-    net.send({...base,clip:1,t0:c.t0+o,pcm:c.pcm.buffer.slice(0)});
-    try{const k=Voice.skip(c.pcm),lag=k/Voice.RATE,pcm=c.pcm.slice(k),late=l=>l.map(([p,a,b,ok])=>[p,a+lag,b+lag,!!ok]);
-      const hits=late(await Voice.listen(pcm,s.g||[]));if(hits.length||!s.g?.length)net.send({...base,heard:1,hits});
-      const w=await Voice.decode(pcm),text=w.map(x=>x.word).join(' ');me.said=[s.r,text];
-      net.send({...base,heard:1,text,...(hits.length||!s.g?.length?{}:{hits:late(Voice.near(w,s.g))})});if(V?.ph==='reveal')playDraw()}
-    catch{net.send({...base,heard:1,fail:1})}
-  }catch{net?.send({...base,clip:1,none:1})}
+    if(!Voice.micLive())throw 0;await sleep(Math.max(0,s.c-o+320-Date.now()));
+    const c=await Voice.cut(s.o-o-600,s.c-o+250);if(!c)throw 0;const p=Voice.prepare(c.pcm,c.t0+o),f=rnd(20,AZ);clip={r,f,pcm:c.pcm};
+    net.send({sound:{r,c:{env:Voice.pack(p.env),t0:p.t0,floor:p.floor,peak:p.peak,chirp:p.chirp,f}}});
+    try{const k=Voice.skip(c.pcm),lag=k/Voice.RATE,pcm=c.pcm.slice(k),late=l=>l.map(([p,a,b,ok])=>[p,a+lag,b+lag,!!ok]),g=s.g||[];
+      const hits=late(await Voice.listen(pcm,g)),sure=hits.length||!g.length;if(sure)net.send({heard:{r,hits}});
+      const w=await Voice.decode(pcm),text=w.map(x=>x.word).join(' ');said=[r,text];net.send({heard:{r,text,...(sure?{}:{hits:late(Voice.near(w,g))})}});if(S?.r===r&&S.ph==='reveal'&&!playing&&!editing)draw_()}
+    catch{net.send({heard:{r,fail:1}})}
+  }catch{net?.send({sound:{r}})}
 }
-const micCard=()=>V.m!=='v'?'':me.mic?`<p class="sm">${me.mic===1?'Getting speech ready. The first time downloads about 45 MB, so use wifi.':'Microphone ready. Hold your phone close when you answer.'}</p>`
-  :`<div class="card"><b>Say your answers out loud</b><p class="sm">Sound is only sent while a question is open. It goes to the host's phone and is gone after the question.</p>${micErr?`<p class="err">${micErr}</p>`:''}<button class="main" id="micon">Turn on my microphone</button></div>`;
+const micCard=()=>S.m!=='v'?'':me.mic?`<p class="sm">${me.mic===1?'Getting speech ready. The first time downloads about 45 MB, so use wifi.':'Microphone ready. Hold your phone close when you answer.'}</p>`
+  :`<div class="card"><b>Say your answers out loud</b><p class="sm">Your phone listens only while a question is open. ${S.solo?'The recording goes to the host to check':'The recording stays on your phone unless someone challenges the result'}, and is deleted within 10 minutes.</p>${micErr?`<p class="err">${micErr}</p>`:''}<button class="main" id="micon">Turn on my microphone</button></div>`;
 function buzz(e){
-  e?.preventDefault();if(!V||V.ph!=='open'&&V.ph!=='judge'||buzzed===V.r||V.bz.some(b=>b[0]===me.id))return;
-  const o=offset();buzzed=V.r;me.buzz={r:V.r,t:o===null?null:Math.round(Date.now()+o)};net?.push({...me});navigator.vibrate?.(60);
+  e?.preventDefault();if(!S||S.ph!=='open'&&S.ph!=='judge'||S.sh||buzzed===S.r||S.bz.some(b=>b[0]===me.id))return;
+  const o=net.offset();buzzed=S.r;net.send({buzz:{r:S.r,t:o===null?null:Math.round(Date.now()+o)}});navigator.vibrate?.(60);
   const b=$('#buzz');if(b){b.classList.add('down');b.disabled=true;b.textContent='In!'}
 }
-const got=(id,u=pix[id])=>Fun.preload(u).then(()=>{if(role!=='player')return;me.have=id;net?.push({...me})});
 function playDraw(){
-  if(me.tv)return tvDraw();
-  const s=V,p=s.pl.find(x=>x[0]===me.id),i=s.bz.findIndex(b=>b[0]===me.id),out=s.out.includes(me.id),mine=s.ph==='judge'&&s.cur===me.id,live=s.ph==='open'||s.ph==='judge';
-  mood((s.ph==='ready'||s.ph==='end'?'hot rays':mine||s.ph==='reveal'&&s.win===me.id?'first rays':out&&live?'out':s.ph==='lobby'?'rays':'')+(s.im&&live?' haspic':''));
+  const s=S,p=P_(me.id),i=s.bz.findIndex(b=>b[0]===me.id),out=s.out.includes(me.id),mine=s.ph==='judge'&&s.cur===me.id,live=s.ph==='open'||s.ph==='judge',sit=s.sit===me.id,name=id=>nm(P_(id))||'Someone',boss=name(s.own);
+  mood((s.ph==='ready'||s.ph==='end'?'hot rays':mine||s.ph==='reveal'&&s.win===me.id?'first rays':out&&live?'out':s.ph==='lobby'?'rays':'')+(s.im&&live||s.adm&&live?' haspic':''));
   if(mine&&!wasFirst)navigator.vibrate?.([150,60,150]);wasFirst=mine;
-  const name=id=>nm(s.pl.find(x=>x[0]===id))||'Someone';
-  if(!live&&(s.ph==='reveal'&&s.win===me.id||s.ph==='end'&&p&&s.pl.every(x=>x[2]<=p[2]))&&party!==s.r+s.ph){party=s.r+s.ph;Fun.confetti()}
   let h=top_(nm(p)||esc(me.name),(p?.[2]||0)+' points'+(s.n>0&&s.pl.length>1&&s.pl.some(x=>x[2])?', '+ord(place(s,p)):''));
-  if(s.ph==='lobby')h+=`<div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're in!</h1><p>The host will start soon.</p></div>${micCard()}${crowd(s.pl,me.id)}`;
+  if(s.ph==='lobby')h+=s.adm===2?invite()+micCard()+(edit?board(s.pl,me.id,true):crowd(s.pl,me.id)):`<div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're in!</h1><p>${s.solo?'The host':boss} will start soon.</p></div>${micCard()}${crowd(s.pl,me.id)}`;
   else if(s.ph==='ready')h+=getReady(s);
-  else if(s.ph==='end'){const r=1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id)}</div>`}
+  else if(s.ph==='end'){const r=place(s,p);h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id,edit&&s.adm===2)}</div>`}
   else{
-    const ask=small=>`<div class="ask ${small?'small':''}">${meta(s,s.N?`${+s.n} of ${+s.N}`:'Question '+ +s.n)}<p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${s.vid&&!small?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} the host's phone.</p>`:''}${picture(s)}</div>`;
-    if(s.ph==='reveal'){const w=s.pl.find(x=>x[0]===s.win),won=s.win===me.id;h+=`<div class="who">${w?`<i>${Fun.av(w[5])}</i>`:''}<h1>${won?'You got it!':w?esc(w[1])+' got it':'No one got it'}</h1>${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${won?`<span class="plus">+${s.x2?POINTS*2:POINTS}</span>`:''}${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}</div>${ask(true)}${board(s.pl,me.id)}`}
-    else h+=ask(mine);
+    const ask=small=>`<div class="ask ${small?'small':''}">${meta(s,s.N?`${+s.n} of ${+s.N}`:'Question '+ +s.n)}<p class="q">${s.q?esc(s.q):s.solo?'Listen to the host':'Listen for the question'}</p>${s.vid&&!small&&!s.adm?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} ${s.solo?'the host':boss}'s phone.</p>`:''}${picture(s)}</div>`;
+    if(s.ph==='reveal'){const w=P_(s.win),won=s.win===me.id;h+=`<div class="who">${w?`<i>${Fun.av(w[5])}</i>`:''}<h1>${won?'You got it!':w?esc(w[1])+' got it':'No one got it'}</h1>${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${won?`<span class="plus">+${pts(s)}</span>`:''}${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}</div>`;
+      if(s.m==='v'&&!s.solo&&!s.pick)h+=s.ch?`<div class="card"><b>${name(s.ch)} challenged it. Have a listen.</b><div style="display:grid;gap:12px">${timeline()}</div>${s.adm?(s.win?B('award','Nobody gets the points').replace('data-a="award"','data-a="award" data-i="none"'):''):`<p class="sm">${boss} can move the points.</p>`}</div>`:s.pl.some(x=>x[4])?B('challenge','Challenge this'):'';
+      h+=ask(true)+board(s.pl,me.id,edit&&s.adm===2)}
+    else h+=ask(mine||s.ph==='check'&&s.pick);
     if(s.ph==='reveal');
-    else if(s.m==='v')h+=!me.mic?micCard():s.ph==='check'?'<div class="stage"><h2>Checking who was first</h2>'+dots+'</div>':`<div class="stage"><div class="house" ${s.ph==='read'?'style="opacity:.45"':''}><div id="mic">${s.ph==='read'?'Wait':'Say it!'}</div></div><p><b>${s.ph==='read'?'Mics open soon':'Say the answer out loud'}</b></p></div>${s.ph==='open'?'<div class="time" hidden><i></i></div>':''}`;
-    else if(mine)h+=`<div class="stage"><div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're up!</h1><p><b>Say your answer out loud</b></p></div></div>`;
+    else if(s.ph==='judge'&&s.sh)h+=`<div class="stage"><div class="who"><i>${Fun.av(P_(s.cur)?.[5])}</i><p class="tag">The answer is</p><p class="ans">${esc(s.a)}</p><h2>${mine?'Did you get it?':'Did '+name(s.cur)+' get it?'}</h2>${s.adm?'':`<p>${boss} makes the call.</p>`}</div></div>`;
+    else if(sit)h+=`<div class="stage"><h2>You wrote this one</h2><p>So you sit it out.${s.ans?` The answer is <b>${esc(s.ans)}</b>.`:''}${s.cur?' '+name(s.cur)+' is answering.':''}</p></div>`;
+    else if(s.m==='v')h+=s.ph==='check'?(s.pick&&s.adm?`<h2>Who said it first?</h2>${Object.keys(clips).length?timeline():givers(s)}`:`<div class="stage"><h2>${s.pick?'Deciding who was first':'Checking who was first'}</h2>${dots}</div>`):!me.mic?micCard():`<div class="stage"><div class="house" ${s.ph==='read'?'style="opacity:.45"':''}><div id="mic">${s.ph==='read'?'Wait':'Say it!'}</div></div><p><b>${s.ph==='read'?'Mics open soon':'Say the answer out loud'}</b></p></div>${s.ph==='open'?'<div class="time" hidden><i></i></div>':''}`;
+    else if(mine)h+=`<div class="stage"><div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're up!</h1><p><b>Say your answer out loud${s.adm?', then tap Show the answer':''}</b></p></div></div>`;
     else if(out)h+=`<div class="stage"><h2>Not this one</h2><p>${s.cur?name(s.cur)+' is answering.':'You\'re out until the next question.'}</p></div>`;
-    else{const down=i>=0||buzzed===s.r;h+=`<div class="stage"><div class="house"><button id="buzz" class="${down?'down':''}" ${down||s.ph==='read'?'disabled':''}>${down?'In!':s.ph==='read'?'Wait':'Buzz'}</button></div><p><b>${s.ph==='judge'?name(s.cur)+' is answering. '+(i>0?`You're ${ord(i+1)}, ${gap(i,s.bz)}.`:'Buzz to queue up.'):s.ph==='read'?'Buzzers open soon':down?'Checking who was first…':'Hit it when you know it'}</b></p></div>`}
+    else{const down=i>=0||buzzed===s.r;h+=`<div class="stage"><div class="house"><button id="buzz" class="${down?'down':''}" ${down||s.ph==='read'?'disabled':''}>${down?'In!':s.ph==='read'?'Wait':'Buzz'}</button></div><p><b>${s.ph==='judge'?name(s.cur)+' is answering. '+(i>0?`You're ${ord(i+1)}, ${gap(i,s.bz)}.`:s.solo?'Buzz to queue up.':''):s.ph==='read'?'Buzzers open soon':down?'Checking who was first…':'Hit it when you know it'}</b></p></div>`}
   }
-  if(['read','open','judge','check'].includes(s.ph))h+=tally(s);
-  h+='<div class="tools" style="margin-top:auto"><button id="leave">Leave room</button></div>';
-  paint(h,s.r+s.ph+(mine?1:0)+(out?1:0));countdown(s.e);numbers(s.cd);if($('#micon'))$('#micon').onclick=mic;const b=$('#buzz');if(b){b.onpointerdown=buzz;b.onclick=buzz}
-  $('#leave').onclick=e=>{if(e.target.dataset.s)return home();e.target.dataset.s=1;e.target.textContent='Tap again to leave'};
+  if(['read','open','judge','check'].includes(s.ph))h+=edit&&s.adm===2?board(s.pl,me.id,true):tally(s);
+  h+=`<div class="tools" style="margin-top:auto">${tools(s)}${s.adm===2?'':'<button id="leave">Leave room</button>'}</div>`;
+  if(s.adm){const c=controls(s);if(c||s.adm===1)h+=`<div class="act">${s.adm===1&&s.ph!=='open'?`<p class="sm" style="text-align:center">${s.solo?'The host':boss} dropped out, so you're keeping things moving.</p>`:''}${c}</div>`}
+  finish(h,s.r+s.ph+(mine?1:0)+(out?1:0)+(s.sh||0)+(s.ch?1:0)+(s.pick||0));
 }
 function tvDraw(){ // a TV or laptop that shows the game but doesn't play
-  const s=V,P=id=>s.pl.find(x=>x[0]===id),k=s.r+s.ph;if(party!==k&&(s.ph==='end'||s.ph==='reveal'&&s.win)){party=k;Fun.confetti(220)}
+  const s=S,P=id=>s.pl.find(x=>x[0]===id),k=s.r+s.ph;if(party!==k&&(s.ph==='end'||s.ph==='reveal'&&s.win)){party=k;Fun.confetti(220)}
   mood('tv '+({lobby:'rays',ready:'hot rays',judge:'hot rays',end:'hot rays',reveal:s.win?'first rays':''}[s.ph]||''));
-  const room=store('sessionStorage','tb')?.code||'',url=location.href.split('#')[0]+'#'+room,big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`;let h=top_('Room '+esc(room),s.N&&s.n?`${+s.n} of ${+s.N}`:'');
+  const room=me.code,url=link(),big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`;let h=top_('Room '+esc(room),s.N&&s.n?`${+s.n} of ${+s.N}`:'');
   if(s.ph==='lobby')h+=`<div class="tvg half"><div class="card" style="justify-items:center"><h1>Scan to play</h1><div id="qr"></div>${tiles(room)}</div><div>${s.pl.length?crowd(s.pl):'<h2>Waiting for the first player</h2>'}</div></div>`;
   else if(s.ph==='end')h+=big('','And the winner is')+podium(s.pl)+`<div class="late">${board(s.pl.length>3?[...s.pl].sort((a,b)=>b[2]-a[2]).slice(0,8):s.pl,'')}</div>`;
   else if(s.ph==='ready')h+=getReady(s);
-  else h+=`<div class="tvg"><div style="display:grid;gap:24px;align-content:start">${s.ph==='judge'?big(Fun.av(P(s.cur)?.[5]),esc(P(s.cur)?.[1])+'!'):s.ph==='reveal'?big(Fun.av(P(s.win)?.[5]),s.win?esc(P(s.win)?.[1])+' got it!':'No one got it',s.a?`<p class="ans">${esc(s.a)}</p>`:''):''}
-    <div class="ask ${s.ph==='judge'||s.ph==='reveal'?'small':''}">${meta(s)}<p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${picture(s)}</div>${s.ph==='open'&&s.m==='v'?'<div class="time"><i></i></div>':''}${s.ph==='open'?(s.im||s.vid?`<h1>${s.m==='v'?'Say it!':'Buzz in!'}</h1>`:`<div class="stage"><div class="house"><div class="demo">${s.m==='v'?'Say it!':'Buzz in!'}</div></div></div>`):s.ph==='check'?`<h1>Who was first?</h1>${dots}`:''}</div><div>${board(s.pl,'')}</div></div>`;
-  paint(h+'<div class="tools" style="margin-top:auto"><button id="leave">Close big screen</button></div>',s.r+s.ph+s.cur);$('#leave').onclick=()=>home();countdown(s.e);numbers(s.cd);if(s.ph==='lobby')qr(url);
+  else h+=`<div class="tvg"><div style="display:grid;gap:24px;align-content:start">${s.ph==='judge'?big(Fun.av(P(s.cur)?.[5]),esc(P(s.cur)?.[1])+'!',s.sh?`<p class="ans">${esc(s.a)}</p>`:''):s.ph==='reveal'?big(Fun.av(P(s.win)?.[5]),s.win?esc(P(s.win)?.[1])+' got it!':'No one got it',s.a?`<p class="ans">${esc(s.a)}</p>`:''):''}
+    <div class="ask ${s.ph==='judge'||s.ph==='reveal'?'small':''}">${meta(s)}<p class="q">${s.q?esc(s.q):'Listen for the question'}</p>${picture(s)}</div>${s.ph==='open'&&s.m==='v'?'<div class="time"><i></i></div>':''}${s.ph==='open'?(s.im||s.vid?`<h1>${s.m==='v'?'Say it!':'Buzz in!'}</h1>`:`<div class="stage"><div class="house"><div class="demo">${s.m==='v'?'Say it!':'Buzz in!'}</div></div></div>`):s.ph==='check'?`<h1>Who was first?</h1>${dots}`:''}</div><div>${board(s.pl,'')}</div></div>`;
+  paint(h+'<div class="tools" style="margin-top:auto"><button id="leave">Close big screen</button></div>',s.r+s.ph+s.cur+(s.sh||0));$('#leave').onclick=()=>home();countdown(s.e);numbers(s.cd);if(s.ph==='lobby')qr(url);
 }
 const place=(s,p)=>1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;
 const tally=s=>`<div class="tally" aria-label="Points so far">${[...s.pl].sort((a,b)=>b[2]-a[2]).map(x=>`<span class="${x[0]===me.id?'me':''}">${nm(x)} ${+x[2]||0}</span>`).join('')}</div>`;
-const spoke=s=>{const k=(s.rk||[]).find(x=>x[0]===me.id),t=me.said?.[0]===s.r?me.said[1]:'';return(k&&k[1]>0?`<p>You were ${(k[1]/1000).toFixed(2)} s behind the first correct answer.</p>`:'')+(t?`<p class="sm">We heard: “${esc(t)}”</p>`:'')};
+const spoke=s=>{const k=(s.rk||[]).find(x=>x[0]===me.id),t=said?.[0]===s.r?said[1]:'';return(k&&k[1]>0&&s.win!==me.id?`<p>You were ${(k[1]/1000).toFixed(2)} s behind the first correct answer.</p>`:'')+(t?`<p class="sm">We heard: “${esc(t)}”</p>`:'')};
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 addEventListener('keydown',e=>{if(e.code==='Space'&&$('#buzz')&&!e.repeat)buzz(e)});
-document.addEventListener('visibilitychange',()=>{
-  if(role==='host'&&S&&net){S.away=document.visibilityState==='hidden'?1:0;net.push(S)} // tell players why it has gone quiet
-  if(document.visibilityState==='visible'&&role){awake();net?.check?.();if(role==='player'){if(net)resync();if(me?.mic){Voice.wake();setTimeout(()=>{if(role==='player'&&me.mic&&!Voice.micLive()){Voice.micOff();me.mic=0;net?.push({...me});if(V)playDraw()}},900)}}}});
-
-for(const e of['online','pageshow'])addEventListener(e,()=>{if(net){net.check?.();if(role==='player')resync()}});
+const back=()=>{if(!net)return;awake();net.check();net.sync();if(me?.mic){Voice.wake();setTimeout(()=>{if(me?.mic&&!Voice.micLive()){Voice.micOff();me.mic=0;net?.send({mic:0});if(S&&!editing)draw_()}},900)}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')back()});for(const e of['online','pageshow'])addEventListener(e,back);
 
 /* ---------- boot: a reload drops you back where you were ---------- */
-const was=store('sessionStorage','tb'),kept=store('localStorage','tb-host');
-if(was?.role==='player')joinGame(was.code,was.name,was.tv);else if(was?.role==='host'&&kept)hostGame(kept);
-else if(LAST()&&location.hash.slice(1).toUpperCase()===LAST().code)joinGame(LAST().code,LAST().name); // scanned the same QR code again
+const was=store('sessionStorage','tb'),last=LAST();
+if(was?.code)joinGame(was.code,was.name,!!was.tv);
+else if(last&&location.hash.slice(1).toUpperCase()===last.code)joinGame(last.code,last.name); // scanned the same QR code again
 else home();
 }
 </script>

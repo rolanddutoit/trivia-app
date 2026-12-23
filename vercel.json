@@ -1,0 +1,5 @@
+{
+  "framework": null,
+  "regions": ["syd1"],
+  "functions": { "api/room.js": { "maxDuration": 300 } }
+}

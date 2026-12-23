@@ -158,6 +158,12 @@ async function listen(pcm,ps){ // -> [[part,start,end,sure]]
   const own=new Set(all),firm=find(await decode(pcm,[...all,...new Set(DECOYS.filter(w=>w&&!own.has(w))),'[unk]']),ps);
   return strict.map(h=>[...h,firm.some(f=>f[0]===h[0]&&Math.abs(f[1]-h[1])<.35)]);
 }
-return{RATE,parts,phrases,find,near,envelope,chirp,findChirp,prepare,align,verdict,wav,mix,micOn,micOff,micLive,wake,cut,skip,load,decode,listen,level:()=>level,dB};
+/* ---------- small enough to send ----------
+   The outline of a recording goes to the server for judging. The recording itself only leaves the phone if somebody has to listen to it. */
+const pack=env=>{let s='';for(const x of env)s+=String.fromCharCode(Math.max(0,Math.min(255,Math.round(dB(x)*2.5))));return btoa(s)};
+const unpack=b=>Float32Array.from(atob(b),c=>10**(c.charCodeAt(0)/50));
+const squeeze=pcm=>Uint8Array.from(pcm,x=>128+Math.sign(x)*Math.round(127*Math.log1p(255*Math.min(1,Math.abs(x)/32767))/Math.log(256))); // half the size, same loudness range
+const unsqueeze=b=>Int16Array.from(b,v=>Math.sign(v-128)*(Math.expm1(Math.min(1,Math.abs(v-128)/127)*Math.log(256))/255)*32767);
+return{pack,unpack,squeeze,unsqueeze,RATE,parts,phrases,find,near,envelope,chirp,findChirp,prepare,align,verdict,wav,mix,micOn,micOff,micLive,wake,cut,skip,load,decode,listen,level:()=>level,dB};
 })();
 if(typeof module!=='undefined')module.exports=Voice;
