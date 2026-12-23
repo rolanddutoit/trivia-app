@@ -19,3 +19,7 @@ Built-in questions live in `questions.js`, each marked easy, medium or hard. Hos
 `fun.js` handles media, sounds and confetti. Flags (MIT, from flag-icons) and country outlines (Natural Earth, public domain) are in `pics/`. Landmark and animal photos come from Wikipedia at play time, freely licensed ones only, with the credit shown on the answer screen. Photos and videos that hosts add stay in their own browser; pictures go straight to players' phones, and videos play on the host's.
 
 A TV or laptop can open the same page, enter the room code and choose "Use this as the big screen".
+
+## Look and motion
+
+All styling is in `look.css`. The screen's colour follows the moment (yellow for playing, dark for the countdown and judging, green for a win), and entrance animations run only when the game moves on, never on small updates. Everything respects the reduced motion setting.

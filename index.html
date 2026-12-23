@@ -6,71 +6,15 @@
 <meta name="claude:search" content="Live multiplayer trivia night game for phones. One person hosts a room, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the host sees who said it first on a timeline of waveforms with playback. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#ffd02e,#21103a);--ink:light-dark(#21103a,#fff4cf);--card:light-dark(#fff,#351e58);--soft:light-dark(#ffe384,#2b1649);--red:#e3242b;--deep:#8f0d1c;--go:#0b7a4b;--line:light-dark(#21103a,#6b4b9a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.big{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.08;margin:0;overflow-wrap:anywhere}
-h1{font-size:clamp(40px,12vw,60px)}h2{font-size:27px}p{margin:0}
-main{max-width:560px;min-height:100%;margin:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:16px}
-button,input,textarea{font:inherit;color:inherit}
-button{min-height:48px;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:8px 16px;font-weight:800;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button:active{transform:translateY(2px)}button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:4px solid #3d8bff;outline-offset:2px}
-.main{background:var(--red);border-color:var(--deep);color:#fff;min-height:58px;font-size:19px}.good{background:var(--go);border-color:#04472b;color:#fff}
-input,textarea{width:100%;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;min-height:50px}
-label{font-weight:700;display:grid;gap:6px}.check{display:flex;align-items:center;gap:12px;min-height:44px}.check input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--red)}
-.card{background:var(--card);border-radius:20px;padding:18px;display:grid;gap:12px}
-.row{display:flex;gap:10px;align-items:center}.row>button{flex:1}.sp{justify-content:space-between}.wrap{flex-wrap:wrap}.wrap>button{flex:0 1 auto}
-[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.sm{font-size:15px}details>summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}.lv button{padding:8px 10px;font-size:15px;flex:none}
-.tally{display:flex;flex-wrap:wrap;gap:6px}.tally span{background:var(--soft);border-radius:10px;padding:4px 10px;font-size:15px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tally .me{outline:3px solid var(--red)}
-.qs{display:grid;gap:8px;max-height:340px;overflow-y:auto}.qs div{background:var(--soft);border-radius:12px;padding:10px 12px;display:grid;gap:4px}.qs a{color:inherit;overflow-wrap:anywhere}.err{background:var(--deep);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700}.err:empty{display:none}
-.code{font:400 clamp(54px,19vw,88px)/1 "Bowlby One",Impact,sans-serif;letter-spacing:.06em;text-align:center}
-#qr{justify-self:center;background:#fff;padding:10px;border-radius:12px;line-height:0}#qr:empty{display:none}#qr svg{width:190px;height:190px}
-ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-li{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:8px 12px;min-height:46px;font-weight:700}
-li .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li b{font-variant-numeric:tabular-nums;font-size:19px}li.me{outline:3px solid var(--red)}li.off{opacity:.5}
-li button{min-height:44px;min-width:44px;padding:0 10px}
-.q{font-size:clamp(23px,6.6vw,31px);line-height:1.2;font-weight:800;overflow-wrap:anywhere}
-/* player */
-body.first{--bg:#0b7a4b;--ink:#fff;--soft:#07603a;--card:#07603a}body.out{--bg:light-dark(#c9c2d3,#17121f)}
-.stage{flex:1;display:grid;place-items:center;align-content:center;gap:16px;text-align:center;min-height:310px}
-.house{width:min(76vw,310px);aspect-ratio:1;border-radius:50%;background:linear-gradient(#4a3a66,#150a26);padding:7%;box-shadow:0 10px 0 #0006}
-#buzz{width:100%;height:100%;border-radius:50%;border:0;color:#fff;font:400 clamp(34px,11vw,48px)/1 "Bowlby One",Impact,sans-serif;background:radial-gradient(circle at 36% 24%,#ff8b80 0,#f23a3a 26%,#d3141f 68%);box-shadow:0 16px 0 var(--deep);transform:translateY(-10px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
-#buzz:active,#buzz.down{transform:translateY(3px);box-shadow:0 3px 0 var(--deep)}
-#buzz:disabled{opacity:1;background:radial-gradient(circle at 36% 24%,#a79bb8,#75688a 60%);box-shadow:0 16px 0 #40354f}#buzz.down:disabled{background:#a80f1a;box-shadow:0 3px 0 var(--deep)}
-.up{font-size:clamp(36px,12vw,54px)}
-.pic{border-radius:16px;overflow:hidden;background:#fff;line-height:0;display:grid;place-items:center}.pic img{width:100%;max-height:min(42vh,340px);object-fit:contain}
-.pic.zoom img{animation:out var(--t,10s) linear both}@keyframes out{from{transform:scale(7)}to{transform:scale(1)}}
-#screen{max-width:560px;margin:auto;padding:12px 16px 0}#screen iframe,#screen video{width:100%;aspect-ratio:16/9;border:0;border-radius:16px;background:#000;display:block}#screen audio{width:100%}#screen.hide iframe,#screen.hide video{height:1px;opacity:.01;aspect-ratio:auto}
-.avs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.avs button{padding:0;font-size:25px;min-height:44px}
-.haspic .stage{min-height:0}.haspic .house{width:min(48vw,210px)}.haspic #buzz,.haspic #mic{font-size:clamp(24px,8vw,34px)}
-.count{font:400 clamp(130px,46vw,240px)/1 "Bowlby One",Impact,sans-serif;animation:pop .8s ease-out}@keyframes pop{from{transform:scale(1.7);opacity:0}35%{opacity:1}to{transform:scale(1)}}
-.badge{background:var(--red);color:#fff;border-radius:10px;padding:3px 10px;font-weight:800;font-size:15px}
-.pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;text-align:center}.pod div{background:var(--ink);color:var(--bg);border-radius:14px 14px 0 0;padding:10px 6px;display:grid;align-content:start;gap:2px;font-weight:800;overflow-wrap:anywhere}.pod em{font-style:normal;font-size:40px;line-height:1.1}
-.pod div:nth-child(2){min-height:190px;background:var(--red);color:#fff}.pod div:nth-child(1){min-height:150px}.pod div:nth-child(3){min-height:120px}
-#go{position:sticky;bottom:12px;z-index:2}
-body.tv main{max-width:1500px;padding:2.5vw}body.tv{font-size:clamp(17px,1.7vw,30px)}body.tv .q{font-size:clamp(30px,4.2vw,76px)}body.tv .pic img{max-height:52vh}body.tv .sm{font-size:.9em}
-.tvg{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;flex:1;align-content:start}@media(min-width:900px){.tvg{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
-/* spoken answers */
-#mic{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;color:#fff;font:400 clamp(30px,10vw,44px)/1 "Bowlby One",Impact,sans-serif;background:radial-gradient(circle at 36% 24%,#ff8b80 0,#f23a3a 26%,#d3141f 68%);box-shadow:0 0 0 calc(var(--l,0)*46px) #e3242b55}
-.time{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}.time i{display:block;height:100%;background:var(--red);width:100%}
-.lane{background:var(--card);border-radius:16px;padding:10px 12px;display:grid;gap:6px}.lane.win{outline:4px solid var(--go)}
-.lane svg{display:block;width:100%;height:58px;background:var(--soft);border-radius:10px;cursor:pointer;touch-action:manipulation}
-.lane button{min-height:44px}.ticks{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="look.css?v=8">
 </head>
 <body>
 <div id="screen" hidden></div>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
-<script src="questions.js?v=6"></script>
-<script src="maker.js?v=6"></script>
-<script src="fun.js?v=6"></script>
-<script src="voice.js?v=6"></script>
+<script src="questions.js?v=8"></script>
+<script src="maker.js?v=8"></script>
+<script src="fun.js?v=8"></script>
+<script src="voice.js?v=8"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -78,6 +22,22 @@ const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store=(area,k,v)=>{try{const s=window[area];if(v===undefined)return JSON.parse(s.getItem(k));if(v===null)s.removeItem(k);else s.setItem(k,JSON.stringify(v))}catch{return null}};
 const nm=p=>p?esc((Fun.av(p[5])+' '+p[1]).trim()):'';
+// Every game screen goes through here. A new moment gets its entrance; a small update just slides scores to their new places.
+let lastK='',calm=0;const still=matchMedia('(prefers-reduced-motion:reduce)');
+function mood(c){const b=document.body;c=c.trim();if(b.dataset.m===c)return;const was=getComputedStyle(b,'::before').backgroundColor;b.className=c;b.dataset.m=c;if(getComputedStyle(b,'::before').backgroundColor===was)return;document.documentElement.style.setProperty('--was',was);b.classList.remove('wipe');void b.offsetWidth;b.classList.add('wipe');clearTimeout(mood.t);mood.t=setTimeout(()=>document.documentElement.style.setProperty('--was',getComputedStyle(b,'::before').backgroundColor),600)}
+function paint(h,k){
+  const old=new Map(),fresh=k!==lastK;app.querySelectorAll('[data-p]').forEach(e=>{const b=e.getBoundingClientRect();old.set(e.tagName+e.dataset.p,[b.left+scrollX,b.top+scrollY,+e.dataset.s])});
+  app.classList.toggle('in',fresh);app.innerHTML=h;if(fresh){lastK=k;calm=Date.now()+350;scrollTo(0,0)}if(still.matches)return;
+  app.querySelectorAll('[data-p]').forEach(e=>{const o=old.get(e.tagName+e.dataset.p),b=e.getBoundingClientRect();
+    if(!o){if(!fresh||e.tagName==='DIV')e.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:420,easing:'cubic-bezier(.2,1.6,.4,1)'});return}
+    const dx=o[0]-b.left-scrollX,dy=o[1]-b.top-scrollY,n=+e.dataset.s,t=e.querySelector('b');
+    if((Math.abs(dy)>2||Math.abs(dx)>2)&&!fresh||e.tagName==='LI'&&n!==o[2]&&Math.abs(dy)>2)e.animate([{transform:`translate(${dx}px,${dy}px)`,zIndex:1},{transform:'none',zIndex:1}],{duration:650,easing:'cubic-bezier(.2,.8,.2,1)'});
+    if(e.tagName==='LI'&&t&&n!==o[2]){const t0=performance.now(),f=x=>{const k=Math.min(1,(x-t0)/600);t.textContent=Math.round(o[2]+(n-o[2])*k);if(k<1&&t.isConnected)requestAnimationFrame(f)};requestAnimationFrame(f);t.animate([{transform:'scale(1)'},{transform:'scale(1.6)'},{transform:'scale(1)'}],{duration:600})}});
+}
+const dots='<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+const meta=(s,x='')=>`<div class="meta">${x?`<span>${x}</span>`:''}<span>${[esc(s.cat),LV[s.lv]&&LV[s.lv].toLowerCase()].filter(Boolean).join(', ')}</span>${extras(s)}</div>`;
+const tiles=c=>`<div class="code" role="img" aria-label="Room code ${[...c].join(' ')}">${[...c].map((x,i)=>`<span style="--i:${i}">${x}</span>`).join('')}</div>`;
+const crowd=(pl,me)=>`<div class="crowd">${pl.map(p=>`<div data-p="${esc(p[0])}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><i>${Fun.av(p[5])||'🙂'}</i>${esc(p[1])}${!p[3]?'<small>offline</small>':role==='host'&&S?.m==='v'?`<small>${MIC[p[4]||0]}</small>`:''}</div>`).join('')}</div>`;
 const LV=['','Easy','Medium','Hard'];
 const CATS=()=>{const c=store('localStorage','tb-cats');return c&&typeof c==='object'?c:{}}; // the host's own researched categories: {name:[[question,answer,difficulty,source]]}
 const bank=c=>PACKS[c]||CATS()[c]||[];
@@ -89,7 +49,7 @@ const POINTS=10,GRACE=350,MAXP=24;
 const HOSTED=typeof window.claude?.use==='function',CANTALK=!HOSTED&&typeof Voice!=='undefined'&&!!navigator.mediaDevices;
 let role=null,net=null,note='';
 const say=t=>{note=t;const e=$('#note');if(e)e.textContent=t};
-const top_=(l,r)=>`<div class="row sp sm"><b>${l}</b><b>${r}</b></div><div id="note" class="err" role="status">${esc(note)}</div>`;
+const top_=(l,r)=>`<div class="top"><span>${l}</span><span>${r}</span></div><div id="note" class="err" role="status">${esc(note)}</div>`;
 let wl;const awake=async()=>{try{wl=await navigator.wakeLock.request('screen')}catch{}};
 
 /* ---------- transport. Both kinds carry the latest whole state each way ----------
@@ -140,22 +100,22 @@ const open_=(...a)=>(HOSTED?openRoom:openPeer)(...a);
 
 /* ---------- home ---------- */
 function home(msg=''){
-  net?.close();net=null;role=null;if(CANTALK)Voice.micOff();document.body.className='';screenOff();store('sessionStorage','tb',null);note=msg;
+  net?.close();net=null;role=null;if(CANTALK)Voice.micOff();mood('rays');lastK='';app.classList.remove('in');screenOff();store('sessionStorage','tb',null);note=msg;
   let face=store('localStorage','tb-av');if(!Number.isInteger(face)||!Fun.AV[face])face=Math.random()*Fun.AV.length|0;
   const h=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'',old=store('localStorage','tb-host');
-  app.innerHTML=`<div class="row sp"><span></span><claude-share></claude-share></div>
-  <h1>Trivia buzzers</h1><p>One phone hosts. Everyone else answers from theirs.</p><div id="note" class="err" role="status">${esc(msg)}</div>
+  app.innerHTML=`<div class="hero"><div><h1>Trivia buzzers</h1><p>One phone hosts. Everyone else plays from theirs.</p></div><div class="house"><button class="demo" id="demo" type="button">Try the buzzer</button></div></div><claude-share></claude-share><div id="note" class="err" role="status">${esc(msg)}</div>
   <form class="card" id="join"><h2>${h?'Join room '+esc(h.toUpperCase()):'Join a room'}</h2>
   <label ${h?'hidden':''}>Room code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 letters" value="${esc(h.toUpperCase())}"></label>
   <label>Your name or team<input id="name" maxlength="16" autocomplete="nickname" value="${esc(store('localStorage','tb-name')||'')}"></label>
   <div class="avs" role="group" aria-label="Pick your character. Each has its own buzzer sound.">${Fun.AV.map((a,i)=>`<button type="button" data-av="${i}" aria-pressed="${i===face}">${a}</button>`).join('')}</div>
   <button class="main">Get my buzzer</button><button type="button" id="tv" ${h?'hidden':''}>Use this as the big screen</button></form>${h?'<button type="button" id="other">Different room, or host a game</button>':''}
-  <div class="card" ${h?'hidden':''}><h2>Run the night</h2><button id="host">Host a new game</button>${old?`<button id="resume">Resume room ${esc(old.code)}</button>`:''}</div>`;
+  <div class="card" ${h?'hidden':''}><h2>Run the night</h2><button id="host">Host a new game</button>${old?`<button id="resume">Resume room ${esc(old.code)}</button>`:''}</div><span></span>`;
   $('#join').onsubmit=e=>{e.preventDefault();const c=$('#code').value.trim().toUpperCase(),n=$('#name').value.trim();
     if(!/^[A-Z]{4}$/.test(c))return say('Enter the 4-letter code from the host.');if(!n)return say('Enter a name so the host knows who buzzed.');
     store('localStorage','tb-name',n);store('localStorage','tb-av',face);joinGame(c,n)};
   app.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{face=+b.dataset.av;Fun.wake();Fun.sfx.buzz(face);app.querySelectorAll('[data-av]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#tv').onclick=()=>{const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c))return say('Enter the room code first, then use this as the big screen.');joinGame(c,'',true)};
+  $('#demo').onclick=()=>{Fun.wake();Fun.sfx.buzz(face);navigator.vibrate?.(60);Fun.confetti(50)};
   $('#host').onclick=()=>{store('localStorage','tb-host',null);G=null;setup()};
   if($('#other'))$('#other').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);home()};
   if(old)$('#resume').onclick=()=>hostGame(old);
@@ -165,7 +125,7 @@ function home(msg=''){
 let editing=false,G=null,S=null,undo=[],edit=false,graceT=0,links=new Map(),heard={};
 const unlock=()=>{try{Fun.wake()}catch{}};
 function setup(){
-  editing=true;
+  editing=true;mood('');scrollTo(0,0);
   const o={src:'packs',packs:Object.keys(PACKS).filter(p=>!PICS.includes(p)||!HOSTED),n:10,cost:false,hold:false,own:'',how:'talk',secs:10,lv:[1,2,3],each:false,per:{},cd:true,zoom:false,dbl:true,...store('localStorage','tb-setup')};
   o.packs=o.packs.filter(c=>bank(c).length);
   let more=false;const levels=c=>o.each&&o.per[c]?o.per[c]:o.lv,fits=()=>o.packs.flatMap(c=>bank(c).filter(q=>levels(c).includes(q[2])).map(q=>[c,...q]));
@@ -185,7 +145,7 @@ function setup(){
   <label class="check"><input type="checkbox" id="zoom" ${o.zoom?'checked':''}>Pictures start zoomed in and slowly pull back</label>
   <label class="check"><input type="checkbox" id="hold" ${o.hold?'checked':''}>${talk()?'Keep mics off until I open them':'Keep buzzers locked until I open them'}</label>
   ${talk()?'':`<label class="check"><input type="checkbox" id="cost" ${o.cost?'checked':''}>Wrong answers lose ${POINTS/2} points</label>`}</details>
-  <button class="main" id="go">${G?'Start a new game':'Open the room'}</button>`;
+  <div class="act"><button class="main" id="go">${G?'Start a new game':'Open the room'}</button></div>`;
   const save=()=>store('localStorage','tb-setup',o);
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const{k,v}=b.dataset;if(k==='packs')o.packs=o.packs.includes(v)?o.packs.filter(x=>x!==v):[...o.packs,v];else o[k]=k==='n'||k==='secs'?+v:v;save();draw()});
   const flip=(l,d)=>{const n=l.includes(d)?l.filter(x=>x!==d):[...l,d].sort();return n.length?n:l};
@@ -207,6 +167,7 @@ function setup(){
 }
 /* ---------- host: make a category ---------- */
 function maker(back){
+  scrollTo(0,0);
   const d={topic:'',n:12,...store('localStorage','tb-maker')},keep=()=>store('localStorage','tb-maker',{topic:d.topic,n:d.n});let key=store('localStorage','tb-key')||'',stop=null,way=key?'key':'paste',open='';const own={q:'',a:'',d:2,y:'',f:null};
   const saveCat=(name,qs)=>{const c=CATS();c[name]=qs;store('localStorage','tb-cats',c)};
   const named=t=>{let n=t.replace(/\s+/g,' ').trim().slice(0,40);n=n[0].toUpperCase()+n.slice(1);return PACKS[n]?n+' (mine)':n};
@@ -249,7 +210,7 @@ function maker(back){
   async function run(){
     if(!d.topic.trim())return say('Say what the category is about first.');if(!key)return say('Add your API key first, or use the Claude app instead.');
     stop=new AbortController();awake();const t0=Date.now();
-    app.innerHTML=`<h1>Making your category</h1><p>${esc(d.topic)}</p><p class="q" id="step" role="status">Starting…</p><p class="sm" id="took"></p><p class="sm">Keep this page open and the screen on.</p><button id="cancel">Cancel</button>`;$('#cancel').onclick=()=>stop.abort();
+    app.innerHTML=`<h1>Making your category</h1><p>${esc(d.topic)}</p>${dots}<p class="q" id="step" role="status">Starting…</p><p class="sm" id="took"></p><p class="sm">Keep this page open and the screen on.</p><button id="cancel">Cancel</button>`;$('#cancel').onclick=()=>stop.abort();
     const tick=setInterval(()=>{const e=$('#took');if(e)e.textContent=Math.round((Date.now()-t0)/1000)+' seconds so far'},1000);
     try{const x=await Maker.make(key,d.topic.trim(),d.n,stop.signal,m=>{const e=$('#step');if(e)e.textContent=m});done(x.questions,x.dropped)}catch(e){draw(e.name==='AbortError'?'':e.message)}finally{clearInterval(tick)}
   }
@@ -257,8 +218,8 @@ function maker(back){
 }
 async function hostGame(g){
   unlock();Fun.wake();G=g;S=g.S;undo=[];links=new Map();role='host';S.pl.forEach(p=>p[3]=0);S.pong={};
-  store('sessionStorage','tb',{role});awake();app.innerHTML='<h1>Opening the room…</h1><div id="note" class="err" role="status"></div>';
-  try{net=await open_(G.code,true,{player:onPlayer,left:onLeft});if(S.ph==='ready')begin();if(S.m==='v'&&S.ph==='open')armStop();if(S.ph==='open'&&S.bz.length)resolve();else push()}catch(e){home(e.message)}
+  store('sessionStorage','tb',{role});awake();mood('rays');app.innerHTML=`<div id="note" class="err" role="status"></div><div class="stage"><h1>Opening the room</h1>${dots}</div>`;
+  try{net=await open_(G.code,true,{player:onPlayer,left:onLeft});lost=S.ph==='check';if(S.ph==='ready')begin();if(S.m==='v'&&S.ph==='open')armStop();if(S.ph==='open'&&S.bz.length)resolve();else push()}catch(e){home(e.message)}
 }
 function push(){store('localStorage','tb-host',G);net?.push(S);if(!editing)hostDraw()}
 const P_=id=>S.pl.find(p=>p[0]===id);
@@ -285,7 +246,7 @@ function onPlayer(conn,p){
 }
 // phones that sleep or drop off wifi often never say goodbye, so 12 s of silence counts as leaving
 setInterval(()=>{if(role!=='host'||!net)return;let d=false;for(const p of S.pl)if(p[3]&&Date.now()-(heard[p[0]]||0)>12000){p[3]=0;d=true}if(d)push()},3000);
-function onLeft(conn){for(const[id,c]of links)if(c===conn){links.delete(id);due.delete(id);const p=P_(id);if(p)p[3]=0;const{[id]:_,...r}=S.pong;S.pong=r;push()}}
+function onLeft(conn){if(!S)return;for(const[id,c]of links)if(c===conn){links.delete(id);due.delete(id);const p=P_(id);if(p)p[3]=0;const{[id]:_,...r}=S.pong;S.pong=r;push()}}
 function nextUp(){return S.bz.find(b=>!S.out.includes(b[0]))}
 function resolve(){clearTimeout(graceT);graceT=0;if(S.ph!=='open')return;const b=nextUp();if(!b)return;S.ph='judge';S.cur=b[0];Fun.sfx.buzz(P_(b[0])?.[5]);navigator.vibrate?.(120);push()}
 const snap=()=>{undo.push(JSON.stringify({...S,pong:0}));undo=undo.slice(-20)};
@@ -334,17 +295,17 @@ const act={
   end(){clearTimeout(stopT);clearTimeout(cdT);screenOff();hush();S.ph='end';S.cur='';S.im=0;push();Fun.sfx.win();if(S.pl.length)Fun.confetti(200)},
   edit(){edit=!edit;hostDraw()},
   again(){edit=false;setup()},
-  close(){if(!act.sure){act.sure=setTimeout(()=>{act.sure=0;hostDraw()},4000);return hostDraw()}clearTimeout(act.sure);act.sure=0;store('localStorage','tb-host',null);clearTimeout(stopT);clearTimeout(cdT);clearSound();G=S=null;home()},
+  close(){if(!act.sure){act.sure=setTimeout(()=>{act.sure=0;hostDraw()},4000);return hostDraw()}clearTimeout(act.sure);act.sure=0;store('localStorage','tb-host',null);clearTimeout(stopT);clearTimeout(cdT);clearSound();S.bye=1;net?.push(S);const n=net;net=null;setTimeout(()=>n?.close(),600);G=S=null;home()},
   up(id){P_(id)[2]+=5;push()},down(id){P_(id)[2]-=5;push()},
-  kick(id){S.kick=[...S.kick,id].slice(-20);S.pl=S.pl.filter(p=>p[0]!==id);S.bz=S.bz.filter(b=>b[0]!==id);if(S.cur===id){const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open'}push()}
+  kick(id){S.kick=[...S.kick,id].slice(-20);S.pl=S.pl.filter(p=>p[0]!==id);S.bz=S.bz.filter(b=>b[0]!==id);due.delete(id);delete clips[id];if(S.cur===id){const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open'}push()}
 };
 
 /* ---------- host: spoken answers ---------- */
-let stopT=0,lateT=0,due=new Set(),clips={},wide=false,playing='',playFrom=0,view=[0,1000];
+let lost=false,stopT=0,lateT=0,due=new Set(),clips={},wide=false,playing='',playFrom=0,view=[0,1000];
 const snd=new Audio();snd.onended=()=>hush();
 function ding(){try{const c=Voice.chirp();snd.pause();snd.src=URL.createObjectURL(Voice.wav(Int16Array.from(c,x=>x*26000)));snd.volume=1;snd.play().catch(()=>{})}catch{}}
 function armStop(){clearTimeout(stopT);stopT=setTimeout(()=>act.stop(),Math.max(0,S.e-Date.now()))}
-function clearSound(){clips={};due.clear();clearTimeout(lateT);wide=false;playing='';snd.pause()}
+function clearSound(){lost=false;clips={};due.clear();clearTimeout(lateT);wide=false;playing='';snd.pause()}
 function onSound(conn,d){
   if(!S||links.get(d.id)!==conn||d.r!==S.r||S.m!=='v'||!['check','reveal'].includes(S.ph))return;heard[d.id]=Date.now();
   if(d.clip){if(d.none||!Number.isFinite(d.t0)){due.delete(d.id);clips[d.id]??=null}
@@ -383,42 +344,45 @@ function head(){if(!playing)return;const x=(playFrom+snd.currentTime*1000-view[0
 app.addEventListener('click',e=>{const w=e.target.closest('[data-w]');if(!w||role!=='host')return;const r=w.getBoundingClientRect();play(w.dataset.w,view[0]+(e.clientX-r.left)/r.width*(view[1]-view[0])-60)});
 const MIC=['mic off','getting speech ready','mic ready','mic on, no speech text'];
 const gap=(i,b=S.bz)=>{if(!i)return'First';const d=b[i][1]-b[0][1];return'+'+(d/1000).toFixed(2)+' s'+(d<30?', photo finish':'')};
-const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${nm(p)}${p[3]?role==='host'&&S?.m==='v'&&p[4]!==2?` <small>(${MIC[p[4]||0]})</small>`:'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button><button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`:''}</li>`).join('')}</ol>`};
+const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li data-p="${esc(p[0])}" data-s="${+p[2]||0}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${nm(p)}${p[3]?role==='host'&&S?.m==='v'&&p[4]!==2?` <small>(${MIC[p[4]||0]})</small>`:'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button><button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`:''}</li>`).join('')}</ol>`};
 const pix={};const src=i=>i?.u||pix[i?.id]||'';
 const picture=(s,full)=>{const u=src(s.im);if(!s.im||!u||!/^(https:\/\/[a-z]+\.wikimedia\.org\/|pics\/\w+\.svg$|blob:)/.test(u))return'';const z=(role==='host'?G.zoom:s.z)&&!full&&s.ph!=='reveal',T=(s.e&&s.m==='v'?s.e-s.o:12000)/1000,past=s.o&&s.ph!=='read'?Math.max(0,(Date.now()+(role==='host'?0:offset()||0)-s.o)/1000):0;
   return`<div class="pic ${z?'zoom':''}" style="--t:${T}s"><img src="${esc(u)}" alt="Picture for this question" style="${z?`animation-delay:-${past.toFixed(2)}s;${s.ph==='read'?'animation-play-state:paused;':''}transform-origin:${25+s.r*37%50}% ${25+s.r*53%50}%`:''}"></div>${s.im.cr&&s.ph==='reveal'?`<p class="sm">Photo: ${esc(s.im.cr)}</p>`:''}`};
 const extras=s=>(s.x2?'<span class="badge">Double points</span>':'')+(s.st?.[1]>2?`<span class="badge">${nm(s.pl.find(p=>p[0]===s.st[0]))}: ${+s.st[1]} in a row</span>`:'');
 function numbers(end){const e=$('.count');if(!e)return;const o=role==='player'?offset()||0:0;let was='';const f=()=>{if(!e.isConnected)return;const n=String(Math.max(1,Math.min(3,Math.ceil((end-Date.now()-o)/900))));if(n!==was){was=n;e.textContent=n;e.style.animation='none';void e.offsetWidth;e.style.animation=''}requestAnimationFrame(f)};f()}
-const getReady=s=>`<div class="stage"><h2>${s.n===1?'First question':s.x2?'Last question, double points!':'Get ready'}</h2>${s.cd?'<div class="count" aria-hidden="true">3</div>':`<p>${s.im?'Sending the picture to everyone…':'Loading…'}</p>`}<p><b>${esc(s.cat)}${LV[s.lv]?', '+LV[s.lv].toLowerCase():''}</b></p></div>`;
+const getReady=s=>`<div class="stage"><h2>${s.n===1?'First question':s.x2?'Last one, double points!':'Question '+ +s.n}</h2>${s.cd?'<div class="count" aria-hidden="true">3</div>':dots+`<p>${s.im?'Sending the picture to everyone':'Loading'}</p>`}<p><b>${esc(s.cat)}${LV[s.lv]?', '+LV[s.lv].toLowerCase():''}</b></p></div>`;
 const podium=pl=>{const t=[...pl].sort((a,b)=>b[2]-a[2]).slice(0,3);if(t.length<2)return'';const c=p=>p?`<div><em>${Fun.av(p[5])||'★'}</em>${esc(p[1])}<span>${+p[2]}</span></div>`:'<span></span>';return`<div class="pod">${c(t[1])}${c(t[0])}${c(t[2])}</div>`};
 const B=(a,l,c='')=>`<button data-a="${a}" class="${c}">${l}</button>`;
 function hostDraw(){
-  const q=G.qs[S.n-1]||[],who=id=>nm(P_(id)),url=location.href.split('#')[0]+'#'+G.code,tail=`${undo.length?B('undo','Undo last call'):''}`;
-  let h=top_('Room '+G.code,S.ph==='lobby'?S.pl.length+' joined':S.ph==='end'?'Final scores':S.N?`Question ${S.n} of ${S.N}`:'Question '+S.n);
-  if(S.ph==='lobby')h+=`<div class="card"><div class="code">${G.code}</div><div id="qr"></div><p class="sm" style="text-align:center">${HOSTED?'Players open this same page and enter the code.':'Scan to join, or enter the code at '+esc(url.split('#')[0].replace(/^https?:\/\//,''))}</p></div>
-    ${S.pl.length?board(S.pl,'',edit):'<p>Waiting for the first player…</p>'}${B('start','Start the game',"main")}${HOSTED?'':'<p class="sm">Got a TV or laptop? Open the same page on it, enter the code and choose “Use this as the big screen”.</p>'}`;
-  else if(S.ph==='ready')h+=getReady(S)+`<div class="row">${B('skip','Skip question')}</div>`;
-  else if(S.ph==='end')h+=`<h1>${(()=>{const m=Math.max(...S.pl.map(p=>p[2])),w=S.pl.filter(p=>p[2]===m);return!w.length?'Game over':w.length>1?'It\'s a tie!':nm(w[0])+' wins!'})()}</h1>${podium(S.pl)}${board(S.pl,'',edit)}${B('again','Play again with this room','main')}`;
-  else{
-    h+=`<div class="card">${S.cat||S.lv?`<span class="sm">${[esc(S.cat),LV[S.lv]].filter(Boolean).join(', ')}</span>`:''}<p class="q">${q[1]?esc(q[1]):'Ask your question out loud'}</p>${picture(S,true)}<div class="row wrap">${extras(S)}</div>${q[2]?`<p>Answer: <b>${esc(shown(q[2]))}</b></p>`:''}</div>`;
-    if(S.ph==='read')h+=B('open',S.m==='v'?'Open the mics':'Open the buzzers','main')+B('skip','Skip this question');
-    if(S.ph==='open'&&S.m==='v')h+=`<h2>Listening to everyone</h2><div class="time"><i></i></div>`+B('stop','Stop and check who was first','main')+`<div class="row">${B('skip','Skip question')}${B('reveal','Show the answer')}</div>`;
-    else if(S.ph==='check'){const v=ruling(),n=due.size,c2=v[1]&&v[1].t-v[0].t<250;
-      h+=`<div><h2 class="up">${v.length?who(v[0].id)+(n?' so far':''):n?'Listening back…':S.g?.length?'No one got it':'You pick the winner'}</h2><p>${n?`Checking ${n} more phone${n>1?'s':''}.`:v.length?(c2?'Too close to be sure. Listen before you decide.':!v[0].sure?'I think they said it first, but it only sounds close. Have a listen.':'I think they said it first'+(v[1]?`, ${((v[1].t-v[0].t)/1000).toFixed(2)} s ahead of ${who(v[1].id)}.`:'.')):'Play the recordings if you\'re not sure.'}</p></div>`
-        +(v.length?`<button data-a="award" data-i="${esc(v[0].id)}" class="good main" style="background:var(--go);border-color:#04472b">Give ${who(v[0].id)} +${pts()}</button>`:'')+timeline()+`<div class="row">${B('skip','Skip question')}${B('reveal','No points')}</div>`}
-    else if(S.ph==='open')h+=`<h2>${S.out.length?'Still open to the rest':'Buzzers are live'}</h2>`+`<div class="row">${B('skip','Skip question')}${B('reveal','Show the answer')}</div>`;
-    if(S.ph==='judge')h+=`<h2 class="up">${who(S.cur)}</h2><div class="row">${B('wrong','Wrong','main')}${B('right','Right +'+pts(),'good main')}</div>`;
-    if(S.ph==='reveal')h+=`<h2>${S.win?who(S.win)+' got it, +'+pts():'No points this time'}</h2>`+B('next',S.N&&S.n>=S.N?'Show final scores':'Next question','main')+(S.m==='v'&&Object.keys(clips).length?timeline():'');
-    if(S.bz.length&&S.ph!=='open')h+=`<b>Buzz order</b><ol>${S.bz.map((b,i)=>`<li class="${b[0]===S.cur?'me':''}"><span class="n">${who(b[0])}${S.out.includes(b[0])?', wrong':''}</span><span class="sm">${gap(i)}</span></li>`).join('')}</ol>`;
-    h+=`<b>Scores</b>${board(S.pl,'',edit)}`;
-  }
-  h+=`<div class="row wrap">${tail}${B('edit',edit?'Done editing':'Edit players')}${S.ph!=='lobby'&&S.ph!=='end'?B('end','End game'):''}${B('close',act.sure?'Tap again to close':'Close room')}</div>`;
-  app.innerHTML=h;countdown(S.e);numbers(S.cd);
+  const q=G.qs[S.n-1]||[],who=id=>nm(P_(id)),pic=id=>Fun.av(P_(id)?.[5]),url=location.href.split('#')[0]+'#'+G.code,last=S.N&&S.n>=S.N,rec=Object.values(clips).filter(Boolean).length;
+  mood({lobby:'rays',ready:'hot rays',judge:'hot',end:'hot rays'}[S.ph]||'');
+  let act_='',h=top_('Room '+G.code,S.ph==='lobby'?S.pl.length+' joined':S.ph==='end'?'Final scores':S.N?`${S.n} of ${S.N}`:'Question '+S.n);
+  const ask=(small)=>`<div class="ask ${small?'small':''}">${meta(S)}<p class="q">${q[1]?esc(q[1]):'Ask your question out loud'}</p>${picture(S,true)}${q[2]&&!small?`<p>Answer: <b>${esc(shown(q[2]))}</b></p>`:''}</div>`;
+  const big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`,scores=S.pl.length?board(S.pl,'',edit):'<p>No players yet. They can still join with the room code.</p>',pair=(a,b)=>`<div class="row">${a}${b}</div>`;
+  if(S.ph==='lobby'){h+=`<div class="card">${tiles(G.code)}<div id="qr"></div><p class="sm" style="text-align:center">${HOSTED?'Players open this same page and enter the code.':'Scan to join, or go to <b>'+esc(url.split(/[?#]/)[0].replace(/^https?:\/\//,'').replace(/\/$/,''))+'</b>'}</p></div>
+    ${edit?board(S.pl,'',true):S.pl.length?crowd(S.pl):'<p style="text-align:center"><b>Waiting for the first player</b></p>'}${HOSTED?'':'<p class="sm" style="text-align:center">Got a TV or laptop? Open the same page on it, enter the code and choose “Use this as the big screen”.</p>'}`;act_=B('start','Start the game','main')}
+  else if(S.ph==='ready'){h+=getReady(S);act_=B('skip','Skip question')}
+  else if(S.ph==='end'){const m=Math.max(...S.pl.map(p=>p[2])),w=S.pl.filter(p=>p[2]===m);h+=big('',!w.length?'Game over':w.length>1?"It's a tie!":esc(w[0][1])+' wins!')+podium(S.pl)+`<div class="late">${scores}</div>`;act_=B('again','Play again with this room','main')}
+  else if(S.ph==='judge'){const wait=S.bz.filter(b=>b[0]!==S.cur&&!S.out.includes(b[0])),order=S.bz.length>1?`<ol>${S.bz.map((b,i)=>`<li class="${b[0]===S.cur?'me':''}"><span class="n">${who(b[0])}${S.out.includes(b[0])?', wrong':''}</span><span class="sm">${gap(i)}</span></li>`).join('')}</ol>`:'';
+    h+=big(pic(S.cur),esc(P_(S.cur)?.[1]),`<p>${wait.length?who(wait[0][0])+' is next if they miss.':'Is this right?'}</p>`)+`<div class="who" style="padding:0">${shown(q[2])?`<p class="tag">The answer is</p><p class="ans">${esc(shown(q[2]))}</p>`:'<p class="ans">Your call</p>'}</div>`+ask(true)+order+(edit?scores:'');act_=pair(B('wrong','Wrong','main'),B('right','Right +'+pts(),'good main'))}
+  else if(S.ph==='check'){const v=ruling(),n=due.size,close=v[1]&&v[1].t-v[0].t<250,w=v[0];
+    h+=big(w&&!n?pic(w.id):'',w?esc(P_(w.id)?.[1])+(n?', so far':''):n?'Listening back':lost?'Pick the winner':S.g?.length?'No one got it':'Pick the winner',
+      n?dots+`<p>Checking ${n} more phone${n>1?'s':''}</p>`:`<p>${lost?'The recordings were lost when this page reloaded.':w?(close?'Too close to be sure. Listen before you decide.':!w.sure?'It only sounds close. Have a listen.':v[1]?`${((v[1].t-w.t)/1000).toFixed(2)} s ahead of ${who(v[1].id)}`:'Said it first'):S.pl.some(p=>p[3]&&p[4])?'Play the recordings if you\'re not sure.':'Nobody has a microphone on.'}</p>`)
+      +timeline()+(lost||!rec?S.pl.map(p=>`<button data-a="award" data-i="${esc(p[0])}">Give ${nm(p)} +${pts()}</button>`).join(''):'')+ask(true)+(edit?scores:'');
+    act_=(w?`<button data-a="award" data-i="${esc(w.id)}" class="good main">Give ${who(w.id)} +${pts()}</button>`:'')+pair(B('skip','Skip question'),B('reveal','No points'))}
+  else if(S.ph==='reveal'){h+=big(S.win?pic(S.win):'',S.win?esc(P_(S.win)?.[1])+' got it!':'No points this time',`${S.a?`<p class="ans">${esc(S.a)}</p>`:''}${S.win?`<span class="plus">+${pts()}</span>`:''}`)+(S.im?ask(true):'')+scores+(S.m==='v'&&rec?`<details><summary>Listen again</summary><div style="display:grid;gap:12px">${timeline()}</div></details>`:'');act_=B('next',last?'Show the winners':'Next question','main')}
+  else{h+=ask();
+    if(S.ph==='read'){h+=`<h2>Read it out, then open ${S.m==='v'?'the mics':'the buzzers'}</h2>`;act_=B('open',S.m==='v'?'Open the mics':'Open the buzzers','main')+B('skip','Skip question')}
+    else if(S.m==='v'){h+=`<div class="time"><i></i></div><h2>Listening to everyone</h2>`;act_=B('stop','Stop and check','main')+pair(B('skip','Skip question'),B('reveal','Show the answer'))}
+    else{h+=`<h2>${S.out.length?'Still open to everyone else':'Buzzers are live'}</h2>`;act_=pair(B('skip','Skip question'),B('reveal','Show the answer'))}
+    h+=scores}
+  h+=`<div class="tools">${undo.length?B('undo','Undo last call'):''}${S.pl.length?B('edit',edit?'Done editing':'Edit players and scores'):''}${S.ph!=='lobby'&&S.ph!=='end'?B('end','End game'):''}${B('close',act.sure?'Tap again to close':'Close room')}</div><div class="act">${act_}</div>`;
+  const op=app.querySelector('details')?.open;paint(h,S.r+S.ph+S.cur);if(op)app.querySelector('details')?.setAttribute('open','');countdown(S.e);numbers(S.cd);
   if(S.ph==='lobby'&&!HOSTED)qr(url);
 }
-function countdown(end){const i=$('.time i');if(!i)return;const full=(S||V).e-(S||V).o,o=role==='player'?offset()||0:0;const f=()=>{if(!i.isConnected)return;i.style.width=Math.max(0,Math.min(100,(end-Date.now()-o)/full*100))+'%';$('#mic')?.style.setProperty('--l',Math.min(1,Math.sqrt(Voice.level())*1.6).toFixed(2));requestAnimationFrame(f)};f()}
+function countdown(end){app.classList.remove('low');const i=$('.time i');if(!i)return;const full=(S||V).e-(S||V).o,o=role==='player'?offset()||0:0;const f=()=>{if(!i.isConnected)return;const left=end-Date.now()-o,p=Math.max(0,Math.min(100,left/full*100));i.style.width=p+'%';$('.house')?.style.setProperty('--p',p);app.classList.toggle('low',left<3000&&left>0);$('#mic')?.style.setProperty('--l',Math.min(1,Math.sqrt(Voice.level())*1.6).toFixed(2));requestAnimationFrame(f)};f()}
 async function qr(url){try{if(!window.qrcode)await script('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js');const e=$('#qr');if(!e)return;const c=qrcode(0,'M');c.addData(url);c.make();e.innerHTML=c.createSvgTag({cellSize:4,margin:0,scalable:true})}catch{}}
-app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&role==='host'){unlock();act[b.dataset.a](b.dataset.i)}});
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&role==='host'){if(Date.now()<calm&&!['play','zoom','edit','up','down','kick'].includes(b.dataset.a))return;unlock();act[b.dataset.a](b.dataset.i)}});
 
 /* ---------- player ---------- */
 let me=null,V=null,key='',sent={},samples=[],pingT=0,burst=0,buzzed=0,wasFirst=false;
@@ -429,14 +393,16 @@ async function joinGame(code,name,tv=false){
   const old=store('sessionStorage','tb');
   me={id:old?.code===code&&old.id||'p'+rnd(10,'abcdefghijklmnopqrstuvwxyz0123456789'),name,av:store('localStorage','tb-av')??-1,...(tv?{tv:1}:{})};role='player';V=null;key='';buzzed=0;
   store('sessionStorage','tb',{role,code,name,tv,id:me.id});awake();note='';
-  app.innerHTML=`${top_('Room '+esc(code),esc(name))}<div class="stage"><h2>Finding room ${esc(code)}…</h2><button id="leave">Cancel</button></div>`;$('#leave').onclick=()=>home();
-  const mine=me;
+  app.innerHTML=`${top_('Room '+esc(code),esc(name))}<div class="stage">${tiles(code)}<h2>Finding the room</h2>${dots}<p id="hint"></p><button id="leave">Cancel</button></div>`;mood('rays');$('#leave').onclick=()=>home();
+  const mine=me;setTimeout(()=>{if(me===mine&&!V&&$('#hint')){say('');$('#hint').textContent='Still looking. Check the code with the host, that their page is open, and that you are both on the same wifi.'}},6000);
   try{const n=await open_(code,false,{state:onState});if(me!==mine||role!=='player')return n.close();net=n;resync()}catch(e){if(me===mine&&role==='player')home(e.message)}
 }
 function onState(s){
   if(role==='player'&&s?.media&&s.media===me.want){pix[s.media]=URL.createObjectURL(new Blob([s.data],{type:'image/jpeg'}));delete me.want;got(s.media);if(V)playDraw();return}
   if(role!=='player'||!s||!Array.isArray(s.pl))return;const now=Date.now(),g=s.pong?.[me.id];
   if(g&&sent[g[0]]){const a=sent[g[0]];delete sent[g[0]];samples.push({rtt:now-a,off:g[1]-(a+now)/2});samples=samples.slice(-10)}
+  if(s.bye)return home('The host closed the room.');
+  if(!me.tv&&!s.pl.some(p=>p[0]===me.id)){if(!me.t0)me.t0=now;else if(now-me.t0>7000)return home('That room is full. It holds up to '+MAXP+' players.')}
   if(s.kick?.includes(me.id))return home('The host removed you from that room.');
   if(!me.tv&&s.m==='v'&&s.ph==='check'&&sentFor!==s.r){sentFor=s.r;record(s)}
   if(s.im&&me.have!==s.im.id&&asked!==s.im.id){asked=s.im.id;if(s.im.own&&!pix[s.im.id]){me.want=s.im.id;net?.push({...me})}else got(s.im.id,src(s.im))}
@@ -476,35 +442,39 @@ const got=(id,u=pix[id])=>Fun.preload(u).then(()=>{if(role!=='player')return;me.
 function playDraw(){
   if(me.tv)return tvDraw();
   const s=V,p=s.pl.find(x=>x[0]===me.id),i=s.bz.findIndex(b=>b[0]===me.id),out=s.out.includes(me.id),mine=s.ph==='judge'&&s.cur===me.id,live=s.ph==='open'||s.ph==='judge';
-  document.body.className=(mine?'first':out&&live?'out':'')+(s.im&&s.ph!=='ready'?' haspic':'');
+  mood((s.ph==='ready'||s.ph==='end'?'hot rays':mine||s.ph==='reveal'&&s.win===me.id?'first rays':out&&live?'out':s.ph==='lobby'?'rays':'')+(s.im&&live?' haspic':''));
   if(mine&&!wasFirst)navigator.vibrate?.([150,60,150]);wasFirst=mine;
   const name=id=>nm(s.pl.find(x=>x[0]===id))||'Someone';
   if(!live&&(s.ph==='reveal'&&s.win===me.id||s.ph==='end'&&p&&s.pl.every(x=>x[2]<=p[2]))&&party!==s.r+s.ph){party=s.r+s.ph;Fun.confetti()}
-  let h=top_(nm(p)||esc(me.name),(p?.[2]||0)+' points'+(s.n>0&&s.pl.length>1?', '+ord(place(s,p)):''));
-  if(s.ph==='lobby')h+=`<div class="stage"><h1>You're in!</h1><p>The host will start soon.</p></div>${micCard()}${board(s.pl,me.id)}`;
+  let h=top_(nm(p)||esc(me.name),(p?.[2]||0)+' points'+(s.n>0&&s.pl.length>1&&s.pl.some(x=>x[2])?', '+ord(place(s,p)):''));
+  if(s.ph==='lobby')h+=`<div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're in!</h1><p>The host will start soon.</p></div>${micCard()}${crowd(s.pl,me.id)}`;
   else if(s.ph==='ready')h+=getReady(s);
-  else if(s.ph==='end'){const r=1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;h+=`<h1>${r===1?'You won!':'You came '+ord(r)}</h1>${podium(s.pl)}${board(s.pl,me.id)}`}
+  else if(s.ph==='end'){const r=1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id)}</div>`}
   else{
-    h+=`<div class="card"><span class="sm">${s.N?`Question ${+s.n} of ${+s.N}`:'Question '+ +s.n}${s.cat?', '+esc(s.cat):''}${LV[s.lv]?', '+LV[s.lv].toLowerCase():''}</span><p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${s.vid?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} the host's phone.</p>`:''}${picture(s)}<div class="row wrap">${extras(s)}</div>${s.ph==='reveal'&&s.a?`<p>Answer: <b>${esc(s.a)}</b></p>`:''}</div>`;
-    if(s.ph==='reveal')h+=`<h2>${s.win===me.id?'You got it!':s.win?name(s.win)+' got it':'No one got it'}</h2>${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}${board(s.pl,me.id)}`;
-    else if(s.m==='v')h+=!me.mic?micCard():s.ph==='check'?'<div class="stage"><h2>Checking who was first…</h2></div>':`<div class="stage"><div class="house" ${s.ph==='read'?'style="opacity:.45"':''}><div id="mic">${s.ph==='read'?'Wait':'Say it!'}</div></div><p><b>${s.ph==='read'?'Mics open soon':'Say the answer out loud'}</b></p></div>${s.ph==='open'?'<div class="time"><i></i></div>':''}`;
-    else if(mine)h+='<div class="stage"><h1 class="up">You\'re up!</h1><p>Say your answer out loud.</p></div>';
+    const ask=small=>`<div class="ask ${small?'small':''}">${meta(s,s.N?`${+s.n} of ${+s.N}`:'Question '+ +s.n)}<p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${s.vid&&!small?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} the host's phone.</p>`:''}${picture(s)}</div>`;
+    if(s.ph==='reveal'){const w=s.pl.find(x=>x[0]===s.win),won=s.win===me.id;h+=`<div class="who">${w?`<i>${Fun.av(w[5])}</i>`:''}<h1>${won?'You got it!':w?esc(w[1])+' got it':'No one got it'}</h1>${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${won?`<span class="plus">+${s.x2?POINTS*2:POINTS}</span>`:''}${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}</div>${ask(true)}${board(s.pl,me.id)}`}
+    else h+=ask(mine);
+    if(s.ph==='reveal');
+    else if(s.m==='v')h+=!me.mic?micCard():s.ph==='check'?'<div class="stage"><h2>Checking who was first</h2>'+dots+'</div>':`<div class="stage"><div class="house" ${s.ph==='read'?'style="opacity:.45"':''}><div id="mic">${s.ph==='read'?'Wait':'Say it!'}</div></div><p><b>${s.ph==='read'?'Mics open soon':'Say the answer out loud'}</b></p></div>${s.ph==='open'?'<div class="time" hidden><i></i></div>':''}`;
+    else if(mine)h+=`<div class="stage"><div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're up!</h1><p><b>Say your answer out loud</b></p></div></div>`;
     else if(out)h+=`<div class="stage"><h2>Not this one</h2><p>${s.cur?name(s.cur)+' is answering.':'You\'re out until the next question.'}</p></div>`;
     else{const down=i>=0||buzzed===s.r;h+=`<div class="stage"><div class="house"><button id="buzz" class="${down?'down':''}" ${down||s.ph==='read'?'disabled':''}>${down?'In!':s.ph==='read'?'Wait':'Buzz'}</button></div><p><b>${s.ph==='judge'?name(s.cur)+' is answering. '+(i>0?`You're ${ord(i+1)}, ${gap(i,s.bz)}.`:'Buzz to queue up.'):s.ph==='read'?'Buzzers open soon':down?'Checking who was first…':'Hit it when you know it'}</b></p></div>`}
   }
-  if(['ready','read','open','judge','check'].includes(s.ph))h+=tally(s);
-  h+='<div class="row"><button id="leave">Leave room</button></div>';
-  app.innerHTML=h;countdown(s.e);numbers(s.cd);if($('#micon'))$('#micon').onclick=mic;const b=$('#buzz');if(b){b.onpointerdown=buzz;b.onclick=buzz}
+  if(['read','open','judge','check'].includes(s.ph))h+=tally(s);
+  h+='<div class="tools" style="margin-top:auto"><button id="leave">Leave room</button></div>';
+  paint(h,s.r+s.ph+(mine?1:0)+(out?1:0));countdown(s.e);numbers(s.cd);if($('#micon'))$('#micon').onclick=mic;const b=$('#buzz');if(b){b.onpointerdown=buzz;b.onclick=buzz}
   $('#leave').onclick=e=>{if(e.target.dataset.s)return home();e.target.dataset.s=1;e.target.textContent='Tap again to leave'};
 }
 function tvDraw(){ // a TV or laptop that shows the game but doesn't play
-  const s=V,name=id=>nm(s.pl.find(x=>x[0]===id));document.body.className='tv'+(s.ph==='judge'?' first':'');const k=s.r+s.ph;if(party!==k&&(s.ph==='end'||s.ph==='reveal'&&s.win)){party=k;Fun.confetti(180)}
-  const room=store('sessionStorage','tb')?.code||'',url=location.href.split('#')[0]+'#'+room;let h=top_('Room '+esc(room),s.N&&s.n?`Question ${+s.n} of ${+s.N}`:'');
-  if(s.ph==='lobby')h+=`<div class="tvg"><div class="card" style="justify-items:center"><h1>Scan to play</h1><div id="qr"></div><div class="code">${esc(room)}</div></div><div>${s.pl.length?board(s.pl,''):'<p>Waiting for players…</p>'}</div></div>`;
-  else if(s.ph==='end')h+=`<h1>And the winner is…</h1>${podium(s.pl)}${board(s.pl,'')}`;
-  else h+=`<div class="tvg"><div style="display:grid;gap:20px">${s.ph==='ready'?getReady(s):`<div class="card"><span class="sm">${esc(s.cat)}${LV[s.lv]?', '+LV[s.lv].toLowerCase():''}</span><p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${picture(s)}<div class="row wrap">${extras(s)}</div>${s.ph==='open'&&s.m==='v'?'<div class="time"><i></i></div>':''}</div>
-    <h1>${s.ph==='judge'?name(s.cur)+'!':s.ph==='reveal'?esc(s.a||'')+(s.win?'<br>'+name(s.win)+' got it':''):s.ph==='check'?'Who was first?':s.ph==='open'?(s.m==='v'?'Say it!':'Buzz in!'):''}</h1>`}</div><div>${board(s.pl,'')}</div></div>`;
-  app.innerHTML=h+'<div class="row"><button id="leave" style="flex:none">Close big screen</button></div>';$('#leave').onclick=()=>home();countdown(s.e);numbers(s.cd);if(s.ph==='lobby')qr(url);
+  const s=V,P=id=>s.pl.find(x=>x[0]===id),k=s.r+s.ph;if(party!==k&&(s.ph==='end'||s.ph==='reveal'&&s.win)){party=k;Fun.confetti(220)}
+  mood('tv '+({lobby:'rays',ready:'hot rays',judge:'hot rays',end:'hot rays',reveal:s.win?'first rays':''}[s.ph]||''));
+  const room=store('sessionStorage','tb')?.code||'',url=location.href.split('#')[0]+'#'+room,big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`;let h=top_('Room '+esc(room),s.N&&s.n?`${+s.n} of ${+s.N}`:'');
+  if(s.ph==='lobby')h+=`<div class="tvg half"><div class="card" style="justify-items:center"><h1>Scan to play</h1><div id="qr"></div>${tiles(room)}</div><div>${s.pl.length?crowd(s.pl):'<h2>Waiting for the first player</h2>'}</div></div>`;
+  else if(s.ph==='end')h+=big('','And the winner is')+podium(s.pl)+`<div class="late">${board(s.pl.length>3?[...s.pl].sort((a,b)=>b[2]-a[2]).slice(0,8):s.pl,'')}</div>`;
+  else if(s.ph==='ready')h+=getReady(s);
+  else h+=`<div class="tvg"><div style="display:grid;gap:24px;align-content:start">${s.ph==='judge'?big(Fun.av(P(s.cur)?.[5]),esc(P(s.cur)?.[1])+'!'):s.ph==='reveal'?big(Fun.av(P(s.win)?.[5]),s.win?esc(P(s.win)?.[1])+' got it!':'No one got it',s.a?`<p class="ans">${esc(s.a)}</p>`:''):''}
+    <div class="ask ${s.ph==='judge'||s.ph==='reveal'?'small':''}">${meta(s)}<p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${picture(s)}</div>${s.ph==='open'&&s.m==='v'?'<div class="time"><i></i></div>':''}${s.ph==='open'?(s.im||s.vid?`<h1>${s.m==='v'?'Say it!':'Buzz in!'}</h1>`:`<div class="stage"><div class="house"><div class="demo">${s.m==='v'?'Say it!':'Buzz in!'}</div></div></div>`):s.ph==='check'?`<h1>Who was first?</h1>${dots}`:''}</div><div>${board(s.pl,'')}</div></div>`;
+  paint(h+'<div class="tools" style="margin-top:auto"><button id="leave">Close big screen</button></div>',s.r+s.ph+s.cur);$('#leave').onclick=()=>home();countdown(s.e);numbers(s.cd);if(s.ph==='lobby')qr(url);
 }
 const place=(s,p)=>1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;
 const tally=s=>`<div class="tally" aria-label="Points so far">${[...s.pl].sort((a,b)=>b[2]-a[2]).map(x=>`<span class="${x[0]===me.id?'me':''}">${nm(x)} ${+x[2]||0}</span>`).join('')}</div>`;
