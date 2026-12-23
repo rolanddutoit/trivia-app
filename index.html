@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Trivia buzzers</title>
-<meta name="claude:search" content="Live multiplayer trivia night game for phones. One person hosts a room, everyone else joins with a four-letter code and gets a big red buzzer. Questions appear on every phone, the host sees who buzzed first and by how much, marks answers right or wrong, and scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
+<meta name="claude:search" content="Live multiplayer trivia night game for phones. One person hosts a room, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the host sees who said it first on a timeline of waveforms with playback. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
 <style>
@@ -41,31 +41,39 @@ body.first{--bg:#0b7a4b;--ink:#fff;--soft:#07603a;--card:#07603a}body.out{--bg:l
 #buzz:active,#buzz.down{transform:translateY(3px);box-shadow:0 3px 0 var(--deep)}
 #buzz:disabled{opacity:1;background:radial-gradient(circle at 36% 24%,#a79bb8,#75688a 60%);box-shadow:0 16px 0 #40354f}#buzz.down:disabled{background:#a80f1a;box-shadow:0 3px 0 var(--deep)}
 .up{font-size:clamp(36px,12vw,54px)}
+/* spoken answers */
+#mic{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;color:#fff;font:400 clamp(30px,10vw,44px)/1 "Bowlby One",Impact,sans-serif;background:radial-gradient(circle at 36% 24%,#ff8b80 0,#f23a3a 26%,#d3141f 68%);box-shadow:0 0 0 calc(var(--l,0)*46px) #e3242b55}
+.time{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}.time i{display:block;height:100%;background:var(--red);width:100%}
+.lane{background:var(--card);border-radius:16px;padding:10px 12px;display:grid;gap:6px}.lane.win{outline:4px solid var(--go)}
+.lane svg{display:block;width:100%;height:58px;background:var(--soft);border-radius:10px;cursor:pointer;touch-action:manipulation}
+.lane button{min-height:44px}.ticks{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
+<script src="voice.js?v=2"></script>
 <script>
 {
 /* ---------- questions: [question, answer] ---------- */
 const PACKS={
-"General":[["How many squares of each colour are on a chessboard?","32"],["What is the smallest country in the world?","Vatican City"],["What is the capital of Canada?","Ottawa"],["Which planet has the shortest day?","Jupiter"],["How many sides does a dodecagon have?","12"],["What is the largest ocean on Earth?","The Pacific"],["What is the currency of Japan?","The yen"],["In which city would you find the Colosseum?","Rome"]],
-"Australia":[["Which two animals are on the Australian coat of arms?","Kangaroo and emu"],["In what year did Sydney host the Summer Olympics?","2000"],["What is Australia's largest state by area?","Western Australia"],["Which bird did the Australian military go to 'war' with in 1932?","The emu"],["Who was the architect of the Sydney Opera House?","Jørn Utzon"],["What is the capital of Tasmania?","Hobart"],["What colour is the circle on the Aboriginal flag?","Yellow"],["On which day of the week is the Melbourne Cup traditionally run?","Tuesday"]],
-"Food and drink":[["What is the main ingredient in guacamole?","Avocado"],["Which spirit is in a mojito?","White rum"],["Name all three ingredients in a classic Negroni.","Gin, Campari and sweet vermouth"],["Which spice is the most expensive by weight?","Saffron"],["Which nut is used to make marzipan?","Almond"],["Which pasta's name means 'little worms'?","Vermicelli"],["Which grain is sake made from?","Rice"],["Which country does feta come from?","Greece"]],
-"Screen and sound":[["Who directed Titanic?","James Cameron"],["Which band recorded Back in Black?","AC/DC"],["How many strings does a standard violin have?","Four"],["Who composed The Four Seasons?","Vivaldi"],["Which 1975 thriller made people scared of sharks?","Jaws"],["Freddie Mercury was the lead singer of which band?","Queen"],["Who directed Jurassic Park?","Steven Spielberg"],["What is the name of the cowboy in Toy Story?","Woody"]],
-"Science and tech":[["What is the chemical symbol for gold?","Au"],["How many bones are in the adult human body?","206"],["What does CPU stand for?","Central processing unit"],["What is the largest organ of the human body?","The skin"],["What is the hardest natural mineral?","Diamond"],["Which metal has the chemical symbol Fe?","Iron"],["Which gas makes up most of Earth's atmosphere?","Nitrogen"],["Which planet is closest to the Sun?","Mercury"]],
-"Christmas":[["What was the name of Scrooge's dead business partner?","Jacob Marley"],["Which ocean is Christmas Island in?","The Indian Ocean"],["In The Twelve Days of Christmas, how many lords are a-leaping?","Ten"],["Where is the family flying to in the first Home Alone?","Paris"],["Which country sends London the Trafalgar Square Christmas tree?","Norway"],["Which plant do people kiss under at Christmas?","Mistletoe"],["Which reindeer has a red nose?","Rudolph"],["In which country did the carol Silent Night originate?","Austria"]]};
+"General":[["How many squares of each colour are on a chessboard?","32"],["What is the smallest country in the world?","Vatican City; Vatican"],["What is the capital of Canada?","Ottawa"],["Which planet has the shortest day?","Jupiter"],["How many sides does a dodecagon have?","12"],["What is the largest ocean on Earth?","The Pacific"],["What is the currency of Japan?","The yen; Japanese yen"],["In which city would you find the Colosseum?","Rome"]],
+"Australia":[["Which two animals are on the Australian coat of arms?","Kangaroo and emu"],["In what year did Sydney host the Summer Olympics?","2000"],["What is Australia's largest state by area?","Western Australia"],["Which bird did the Australian military go to 'war' with in 1932?","The emu"],["Who was the architect of the Sydney Opera House?","Jørn Utzon; Utzon"],["What is the capital of Tasmania?","Hobart"],["What colour is the circle on the Aboriginal flag?","Yellow"],["On which day of the week is the Melbourne Cup traditionally run?","Tuesday; Tuesdays"]],
+"Food and drink":[["What is the main ingredient in guacamole?","Avocado"],["Which spirit is in a mojito?","White rum; Rum"],["Name all three ingredients in a classic Negroni.","Gin, Campari and sweet vermouth"],["Which spice is the most expensive by weight?","Saffron"],["Which nut is used to make marzipan?","Almond"],["Which pasta's name means 'little worms'?","Vermicelli"],["Which grain is sake made from?","Rice"],["Which country does feta come from?","Greece"]],
+"Screen and sound":[["Who directed Titanic?","James Cameron; Cameron"],["Which band recorded Back in Black?","AC/DC; AC DC"],["How many strings does a standard violin have?","Four"],["Who composed The Four Seasons?","Vivaldi"],["Which 1975 thriller made people scared of sharks?","Jaws"],["Freddie Mercury was the lead singer of which band?","Queen"],["Who directed Jurassic Park?","Steven Spielberg; Spielberg"],["What is the name of the cowboy in Toy Story?","Woody"]],
+"Science and tech":[["What is the chemical symbol for gold?","Au; A U"],["How many bones are in the adult human body?","206"],["What does CPU stand for?","Central processing unit"],["What is the largest organ of the human body?","The skin"],["What is the hardest natural mineral?","Diamond"],["Which metal has the chemical symbol Fe?","Iron"],["Which gas makes up most of Earth's atmosphere?","Nitrogen"],["Which planet is closest to the Sun?","Mercury"]],
+"Christmas":[["What was the name of Scrooge's dead business partner?","Jacob Marley; Marley"],["Which ocean is Christmas Island in?","The Indian Ocean; Indian"],["In The Twelve Days of Christmas, how many lords are a-leaping?","Ten"],["Where is the family flying to in the first Home Alone?","Paris"],["Which country sends London the Trafalgar Square Christmas tree?","Norway"],["Which plant do people kiss under at Christmas?","Mistletoe"],["Which reindeer has a red nose?","Rudolph"],["In which country did the carol Silent Night originate?","Austria"]]};
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store=(area,k,v)=>{try{const s=window[area];if(v===undefined)return JSON.parse(s.getItem(k));if(v===null)s.removeItem(k);else s.setItem(k,JSON.stringify(v))}catch{return null}};
+const shown=a=>String(a||'').split(';')[0].trim();
 const rnd=(n,a)=>Array.from({length:n},()=>a[Math.random()*a.length|0]).join('');
 const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const POINTS=10,GRACE=350,MAXP=24;
-const HOSTED=typeof window.claude?.use==='function';
+const HOSTED=typeof window.claude?.use==='function',CANTALK=!HOSTED&&typeof Voice!=='undefined'&&!!navigator.mediaDevices;
 let role=null,net=null,note='';
 const say=t=>{note=t;const e=$('#note');if(e)e.textContent=t};
 const top_=(l,r)=>`<div class="row sp sm"><b>${l}</b><b>${r}</b></div><div id="note" class="err" role="status">${esc(note)}</div>`;
@@ -113,13 +121,13 @@ async function openPeer(code,isHost,on){
     timers.push(setInterval(()=>{if(conns.size&&Date.now()-seen>13000)dial.fail?.()},3000)); // pongs normally arrive every 4 s
     dial();
   }
-  return{push(o){cur=o;for(const c of conns)try{if(c.open)c.send(o)}catch{}},close(){dead=true;timers.forEach(clearInterval);peer.destroy()}};
+  return{push(o){cur=o;for(const c of conns)try{if(c.open)c.send(o)}catch{}},send(o){for(const c of conns)if(c.open)c.send(o)},close(){dead=true;timers.forEach(clearInterval);peer.destroy()}};
 }
 const open_=(...a)=>(HOSTED?openRoom:openPeer)(...a);
 
 /* ---------- home ---------- */
 function home(msg=''){
-  net?.close();net=null;role=null;document.body.className='';store('sessionStorage','tb',null);note=msg;
+  net?.close();net=null;role=null;if(CANTALK)Voice.micOff();document.body.className='';store('sessionStorage','tb',null);note=msg;
   const h=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'',old=store('localStorage','tb-host');
   app.innerHTML=`<div class="row sp"><span></span><claude-share></claude-share></div>
   <h1>Trivia buzzers</h1><p>One phone hosts. Everyone else gets a buzzer.</p><div id="note" class="err" role="status">${esc(msg)}</div>
@@ -140,43 +148,48 @@ let G=null,S=null,undo=[],edit=false,graceT=0,links=new Map(),heard={},audio;
 function beep(f=520,d=.35){try{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.18,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch{}}
 const unlock=()=>{try{audio??=new(window.AudioContext||webkitAudioContext)();audio.resume()}catch{}};
 function setup(){
-  const o={src:'packs',packs:Object.keys(PACKS),n:10,cost:false,hold:false,own:'',...store('localStorage','tb-setup')};
+  const o={src:'packs',packs:Object.keys(PACKS),n:10,cost:false,hold:false,own:'',how:'talk',secs:10,...store('localStorage','tb-setup')};
   const pr=(k,v,l)=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${k==='packs'?o.packs.includes(v):String(o[k])===String(v)}">${l}</button>`;
+  const talk=()=>CANTALK&&o.how==='talk';
   const draw=()=>{app.innerHTML=`<div class="row sp"><h2>Set up the game</h2><button id="back">Back</button></div><div id="note" class="err" role="status"></div>
+  ${CANTALK?`<div class="card"><b>How players answer</b><div class="row wrap">${pr('how','talk','Say it out loud')}${pr('how','buzz','Hit a buzzer')}</div>
+  ${talk()?`<b>Seconds to answer</b><div class="row wrap">${[5,10,15,20].map(n=>pr('secs',n,n)).join('')}</div>`:''}</div>`:''}
   <div class="card"><b>Questions</b><div class="row wrap">${pr('src','packs','Ready-made')}${pr('src','own','My own')}${pr('src','none','Buzzers only')}</div>
   ${o.src==='packs'?`<b>Categories</b><div class="row wrap">${Object.keys(PACKS).map(p=>pr('packs',p,p)).join('')}</div><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div>`
-  :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label>`
-  :`<p>You ask the questions out loud. Phones show only the buzzer and the scores.</p>`}</div>
-  <div class="card"><label class="check"><input type="checkbox" id="hold" ${o.hold?'checked':''}>Keep buzzers locked until I open them</label>
-  <label class="check"><input type="checkbox" id="cost" ${o.cost?'checked':''}>Wrong answers lose ${POINTS/2} points</label></div>
+  :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label><p class="sm">Accept more than one answer with a semicolon: Steven Spielberg; Spielberg</p>`
+  :`<p>You ask the questions out loud. ${talk()?'Recordings still line up on the timeline, but you pick the winner, because the game has no answer to listen for.':'Phones show only the buzzer and the scores.'}</p>`}</div>
+  <div class="card"><label class="check"><input type="checkbox" id="hold" ${o.hold?'checked':''}>${talk()?'Keep mics off until I open them':'Keep buzzers locked until I open them'}</label>
+  ${talk()?'':`<label class="check"><input type="checkbox" id="cost" ${o.cost?'checked':''}>Wrong answers lose ${POINTS/2} points</label>`}</div>
   <button class="main" id="go">${G?'Start a new game':'Open the room'}</button>`;
   const save=()=>store('localStorage','tb-setup',o);
-  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const{k,v}=b.dataset;if(k==='packs')o.packs=o.packs.includes(v)?o.packs.filter(x=>x!==v):[...o.packs,v];else o[k]=k==='n'?+v:v;save();draw()});
-  for(const k of['hold','cost'])$('#'+k).onchange=e=>{o[k]=e.target.checked;save()};
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const{k,v}=b.dataset;if(k==='packs')o.packs=o.packs.includes(v)?o.packs.filter(x=>x!==v):[...o.packs,v];else o[k]=k==='n'||k==='secs'?+v:v;save();draw()});
+  for(const k of['hold','cost'])if($('#'+k))$('#'+k).onchange=e=>{o[k]=e.target.checked;save()};
   if($('#own'))$('#own').oninput=e=>{o.own=e.target.value;save()};
   $('#back').onclick=()=>G?hostDraw():home();
   $('#go').onclick=()=>{unlock();let qs=[];
     if(o.src==='packs'){if(!o.packs.length)return say('Pick at least one category.');qs=shuffle(o.packs.flatMap(c=>(PACKS[c]||[]).map(q=>[c,...q]))).slice(0,o.n)}
     if(o.src==='own'){qs=o.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|');return['',(i<0?l:l.slice(0,i)).trim().slice(0,240),(i<0?'':l.slice(i+1)).trim().slice(0,120)]});if(!qs.length)return say('Add at least one question.')}
-    const g={code:G?.code||rnd(4,'BCDFGHJKLMNPQRSTVWXZ'),qs,cost:o.cost,hold:o.hold,open:0,seq:(S?.r||0),S:{ph:'lobby',r:S?.r||0,n:0,N:qs.length,cat:'',q:'',a:'',pl:(S?.pl||[]).map(p=>[p[0],p[1],0,p[3]]),bz:[],cur:'',out:[],win:'',kick:S?.kick||[],pong:{}}};
+    const g={code:G?.code||rnd(4,'BCDFGHJKLMNPQRSTVWXZ'),qs,cost:o.cost,hold:o.hold,secs:o.secs,open:0,seq:(S?.r||0),S:{ph:'lobby',m:talk()?'v':'b',r:S?.r||0,n:0,N:qs.length,cat:'',q:'',a:'',pl:(S?.pl||[]).map(p=>[p[0],p[1],0,p[3],p[4]]),bz:[],cur:'',out:[],win:'',kick:S?.kick||[],pong:{}}};
     if(G){G=g;S=g.S;undo=[];app.innerHTML='';push()}else hostGame(g)}};
   draw();
 }
 async function hostGame(g){
   unlock();G=g;S=g.S;undo=[];links=new Map();role='host';S.pl.forEach(p=>p[3]=0);S.pong={};
   store('sessionStorage','tb',{role});awake();app.innerHTML='<h1>Opening the room…</h1><div id="note" class="err" role="status"></div>';
-  try{net=await open_(G.code,true,{player:onPlayer,left:onLeft});if(S.ph==='open'&&S.bz.length)resolve();else push()}catch(e){home(e.message)}
+  try{net=await open_(G.code,true,{player:onPlayer,left:onLeft});if(S.m==='v'&&S.ph==='open')armStop();if(S.ph==='open'&&S.bz.length)resolve();else push()}catch(e){home(e.message)}
 }
 function push(){store('localStorage','tb-host',G);net?.push(S);if(!$('#go'))hostDraw()}
 const P_=id=>S.pl.find(p=>p[0]===id);
 function onPlayer(conn,p){
+  if(p?.clip||p?.heard)return onSound(conn,p);
   if(!p||typeof p.id!=='string'||!/^p[a-z0-9]{8,12}$/.test(p.id)||S.kick.includes(p.id))return;
   let me=P_(p.id),dirty=false;const now=Date.now();
   if(!me){if(S.pl.length>=MAXP)return;let n=String(p.name||'Player').trim().slice(0,16)||'Player',b=n,i=2;while(S.pl.some(x=>x[1].toLowerCase()===n.toLowerCase()))n=b.slice(0,13)+' '+i++;
-    S.pl.push(me=[p.id,n,0,1]);dirty=true}
+    S.pl.push(me=[p.id,n,0,1,0]);dirty=true}
   links.set(p.id,conn);heard[p.id]=now;if(!me[3]){me[3]=1;dirty=true}
+  const mic=[0,1,2,3].includes(p.mic)?p.mic:0;if(me[4]!==mic){me[4]=mic;dirty=true}
   const b=p.buzz;
-  if(b&&b.r===S.r&&(S.ph==='open'||S.ph==='judge')&&!S.bz.some(x=>x[0]===p.id)){
+  if(b&&S.m!=='v'&&b.r===S.r&&(S.ph==='open'||S.ph==='judge')&&!S.bz.some(x=>x[0]===p.id)){
     let t=Number.isFinite(b.t)?b.t:now;t=Math.round(Math.min(now,Math.max(t,G.open,now-1500)));
     S.bz=[...S.bz,[p.id,t]].sort((x,y)=>x[1]-y[1]);
     if(S.ph==='judge')dirty=true;else if(!graceT)graceT=setTimeout(resolve,GRACE);
@@ -187,30 +200,79 @@ function onPlayer(conn,p){
 }
 // phones that sleep or drop off wifi often never say goodbye, so 12 s of silence counts as leaving
 setInterval(()=>{if(role!=='host'||!net)return;let d=false;for(const p of S.pl)if(p[3]&&Date.now()-(heard[p[0]]||0)>12000){p[3]=0;d=true}if(d)push()},3000);
-function onLeft(conn){for(const[id,c]of links)if(c===conn){links.delete(id);const p=P_(id);if(p)p[3]=0;const{[id]:_,...r}=S.pong;S.pong=r;push()}}
+function onLeft(conn){for(const[id,c]of links)if(c===conn){links.delete(id);due.delete(id);const p=P_(id);if(p)p[3]=0;const{[id]:_,...r}=S.pong;S.pong=r;push()}}
 function nextUp(){return S.bz.find(b=>!S.out.includes(b[0]))}
 function resolve(){clearTimeout(graceT);graceT=0;if(S.ph!=='open')return;const b=nextUp();if(!b)return;S.ph='judge';S.cur=b[0];beep(420+S.pl.findIndex(p=>p[0]===b[0])*45);navigator.vibrate?.(120);push()}
 const snap=()=>{undo.push(JSON.stringify({...S,pong:0}));undo=undo.slice(-20)};
 const act={
   start(){act.next()},
   next(){clearTimeout(graceT);graceT=0;undo=[];if(S.N&&S.n>=S.N)return act.end();
-    const q=G.qs[S.n]||['','',''];Object.assign(S,{n:S.n+1,r:S.r+1,cat:q[0],q:q[1],a:'',bz:[],cur:'',out:[],win:'',ph:G.hold?'read':'open'});G.open=Date.now();push()},
-  open(){S.ph='open';G.open=Date.now();push()},
+    const q=G.qs[S.n]||['','',''];Object.assign(S,{n:S.n+1,r:S.r+1,cat:q[0],q:q[1],a:'',g:0,rk:0,bz:[],cur:'',out:[],win:'',ph:'read'});clearSound();if(G.hold)push();else act.open()},
+  open(){S.ph='open';G.open=Date.now();if(S.m==='v'){S.o=G.open;S.e=S.o+G.secs*1000;armStop();ding()}push()},
+  stop(){clearTimeout(stopT);if(S.ph!=='open'||S.m!=='v')return;S.ph='check';S.c=Date.now();S.g=Voice.parts((G.qs[S.n-1]||[])[2]||'');
+    due=new Set(S.pl.filter(p=>p[3]&&p[4]).map(p=>p[0]));clearTimeout(lateT);lateT=setTimeout(()=>{due.clear();if(S?.ph==='check')hostDraw()},30000);push()},
+  award(id){snap();S.win=id;P_(id)[2]+=POINTS;const v=ruling();S.rk=v.map(x=>[x.id,Math.round(x.t-v[0].t)]);beep(880,.5);act.show()},
+  play(id){playing===id?hush():play(id)},
+  zoom(){wide=!wide;hush()},
   right(){snap();P_(S.cur)[2]+=POINTS;S.win=S.cur;beep(880,.5);act.show()},
   wrong(){snap();const p=P_(S.cur);if(G.cost)p[2]-=POINTS/2;S.out=[...S.out,S.cur];beep(140,.5);const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open';
     if(!b&&S.pl.filter(x=>x[3]).every(x=>S.out.includes(x[0])))act.show();else push()},
   reveal(){snap();act.show()},
-  show(){clearTimeout(graceT);graceT=0;S.ph='reveal';S.a=(G.qs[S.n-1]||[])[2]||'';push()},
-  undo(){const s=undo.pop();if(!s)return;const o=JSON.parse(s);o.pl=o.pl.map(p=>[p[0],p[1],p[2],P_(p[0])?.[3]||0]).concat(S.pl.filter(p=>!o.pl.some(x=>x[0]===p[0]))).filter(p=>!S.kick.includes(p[0]));o.pong=S.pong;Object.assign(S,o);push()},
-  end(){S.ph='end';S.cur='';push()},
+  show(){clearTimeout(graceT);graceT=0;S.ph='reveal';clearTimeout(stopT);S.a=shown((G.qs[S.n-1]||[])[2]);push()},
+  undo(){const s=undo.pop();if(!s)return;const o=JSON.parse(s);o.pl=o.pl.map(p=>[p[0],p[1],p[2],P_(p[0])?.[3]||0,P_(p[0])?.[4]||0]).concat(S.pl.filter(p=>!o.pl.some(x=>x[0]===p[0]))).filter(p=>!S.kick.includes(p[0]));o.pong=S.pong;Object.assign(S,o);push()},
+  end(){clearTimeout(stopT);hush();S.ph='end';S.cur='';push()},
   edit(){edit=!edit;hostDraw()},
   again(){edit=false;setup()},
-  close(){if(!act.sure){act.sure=setTimeout(()=>{act.sure=0;hostDraw()},4000);return hostDraw()}clearTimeout(act.sure);act.sure=0;store('localStorage','tb-host',null);G=S=null;home()},
+  close(){if(!act.sure){act.sure=setTimeout(()=>{act.sure=0;hostDraw()},4000);return hostDraw()}clearTimeout(act.sure);act.sure=0;store('localStorage','tb-host',null);clearTimeout(stopT);clearSound();G=S=null;home()},
   up(id){P_(id)[2]+=5;push()},down(id){P_(id)[2]-=5;push()},
   kick(id){S.kick=[...S.kick,id].slice(-20);S.pl=S.pl.filter(p=>p[0]!==id);S.bz=S.bz.filter(b=>b[0]!==id);if(S.cur===id){const b=nextUp();S.cur=b?b[0]:'';S.ph=b?'judge':'open'}push()}
 };
+
+/* ---------- host: spoken answers ---------- */
+let stopT=0,lateT=0,due=new Set(),clips={},wide=false,playing='',playFrom=0,view=[0,1000];
+const snd=new Audio();snd.onended=()=>hush();
+function ding(){try{const c=Voice.chirp();snd.pause();snd.src=URL.createObjectURL(Voice.wav(Int16Array.from(c,x=>x*26000)));snd.volume=1;snd.play().catch(()=>{})}catch{}}
+function armStop(){clearTimeout(stopT);stopT=setTimeout(()=>act.stop(),Math.max(0,S.e-Date.now()))}
+function clearSound(){clips={};due.clear();clearTimeout(lateT);wide=false;playing='';snd.pause()}
+function onSound(conn,d){
+  if(!S||links.get(d.id)!==conn||d.r!==S.r||S.m!=='v'||!['check','reveal'].includes(S.ph))return;heard[d.id]=Date.now();
+  if(d.clip){if(d.none||!Number.isFinite(d.t0)){due.delete(d.id);clips[d.id]??=null}
+    else{const b=d.pcm instanceof ArrayBuffer?d.pcm:ArrayBuffer.isView(d.pcm)?d.pcm.buffer.slice(d.pcm.byteOffset,d.pcm.byteOffset+d.pcm.byteLength):null;
+      if(!b||b.byteLength<9600||b.byteLength>Voice.RATE*2*45)return;clips[d.id]={...Voice.prepare(new Int16Array(b,0,b.byteLength>>1),d.t0),hits:[],text:null};Voice.align(Object.values(clips).filter(Boolean))}}
+  else{const c=clips[d.id];if(!c)return;
+    if(Array.isArray(d.hits)){c.hits=d.hits.filter(h=>Array.isArray(h)&&h.slice(0,3).every(Number.isFinite)).slice(0,40);c.done=true;due.delete(d.id)}
+    if(typeof d.text==='string')c.text=d.text.slice(0,160);if(d.fail){c.fail=true;due.delete(d.id)}}
+  if(!playing)hostDraw();
+}
+const ruling=()=>{const by=Object.fromEntries(Object.entries(clips).filter(([id,c])=>c&&P_(id)));return S.g?.length?Voice.verdict(by,S.g.length):[]};
+function setView(v){const end=(S.c||S.o+1e4)-S.o;if(wide||!v.length)return view=[-300,end];const a=v[0].t-S.o,b=Math.min(v.at(-1).t-S.o,a+3500);const span=Math.max(1600,b-a+1200);view=[Math.max(-300,a-450),Math.max(-300,a-450)+span]}
+function wave(c,hit,win){
+  const[a,b]=view,N=150,st=(b-a)/N,z=c.t0+c.shift-S.o;let bars='',mark='';
+  for(let i=0;i<N;i++){let m=0;const t=a+i*st;for(let k=Math.floor((t-z)/10),e=Math.max(k+1,(t+st-z)/10);k<e;k++)m=Math.max(m,c.env[k]||0);
+    const h=Math.max(1,Math.min(1,m/c.peak)*50),on=hit&&t>=hit.t-S.o-st&&t<=hit.end-S.o;bars+=`<rect x="${i*2}" y="${(29-h/2).toFixed(1)}" width="1.3" height="${h.toFixed(1)}" fill="${on?(win?'#12a566':'#e3242b'):'currentColor'}" ${on?'':'opacity=".45"'}/>`}
+  if(hit){const x=(hit.t-S.o-a)/(b-a)*300;mark=`<rect x="${x-.7}" y="0" width="1.6" height="58" fill="${win?'#12a566':'#e3242b'}"/>`}
+  return`<svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label="Sound recorded by this phone">${bars}${mark}<rect class="ph" x="-5" y="0" width="1.4" height="58" fill="currentColor"/></svg>`}
+function timeline(){
+  const v=ruling(),done=S.ph==='reveal';setView(v);const pl=S.pl.filter(p=>p[4]||clips[p[0]]).sort((a,b)=>{const i=v.findIndex(x=>x.id===a[0]),j=v.findIndex(x=>x.id===b[0]);return(i<0?99:i)-(j<0?99:j)});
+  const any=Object.values(clips).some(Boolean);
+  return(any?`<div class="row">${`<button data-a="play" data-i="*">${playing==='*'?'Stop':'Play all together'}</button>`}${v.length?B('zoom',wide?'Close-up':'Whole recording'):''}</div>`:'')
+  +pl.map(p=>{const id=p[0],c=clips[id],i=v.findIndex(x=>x.id===id),h=v[i],win=done?S.win===id:i===0,e=esc(id);
+    const when=h?(i?'+'+((h.t-v[0].t)/1000).toFixed(2)+' s':'First'):c?(c.done||c.fail?'':'Listening back…'):due.has(id)?'Waiting for sound…':'No recording';
+    const about=h?(h.via?'Their own phone missed it, picked up by another. ':'')+(h.sure?'':'Sounds close, have a listen. '):c?.fail?'Couldn\'t turn this into text. ':c?.done&&S.g?.length?'Didn\'t hear the answer. ':'';
+    return`<div class="lane ${win?'win':''}"><div class="row sp"><b>${esc(p[1])}</b><b class="sm">${when}</b></div>${c?`<div data-w="${e}">${wave(c,h,win)}</div>`:''}${about||c?.text?`<p class="sm">${about}${c?.text?'Heard: “'+esc(c.text)+'”':''}</p>`:''}
+      <div class="row">${c?`<button data-a="play" data-i="${e}">${playing===id?'Stop':'Play'}</button>`:''}${done?'':`<button data-a="award" data-i="${e}" class="${i===0?'good':''}">Give +${POINTS}</button>`}</div></div>`}).join('')
+  +(any?`<div class="ticks">${[0,.25,.5,.75,1].map(k=>`<span>${((view[0]+(view[1]-view[0])*k)/1000).toFixed(1)} s</span>`).join('')}</div>`:'');
+}
+function play(id,from=view[0]){
+  const cs=(id==='*'?Object.values(clips):[clips[id]]).filter(Boolean);if(!cs.length)return;
+  playing=id;playFrom=Math.max(view[0],from);const u=URL.createObjectURL(Voice.wav(Voice.mix(cs,S.o+playFrom,S.o+view[1])));snd.pause();snd.src=u;snd.play().catch(()=>hush());hostDraw();requestAnimationFrame(head);
+}
+function hush(){snd.pause();playing='';if(G&&!$('#go'))hostDraw()}
+function head(){if(!playing)return;const x=(playFrom+snd.currentTime*1000-view[0])/(view[1]-view[0])*300;document.querySelectorAll(playing==='*'?'.ph':`[data-w="${playing}"] .ph`).forEach(e=>e.setAttribute('x',x));requestAnimationFrame(head)}
+app.addEventListener('click',e=>{const w=e.target.closest('[data-w]');if(!w||role!=='host')return;const r=w.getBoundingClientRect();play(w.dataset.w,view[0]+(e.clientX-r.left)/r.width*(view[1]-view[0])-60)});
+const MIC=['mic off','getting speech ready','mic ready','mic on, no speech text'];
 const gap=(i,b=S.bz)=>{if(!i)return'First';const d=b[i][1]-b[0][1];return'+'+(d/1000).toFixed(2)+' s'+(d<30?', photo finish':'')};
-const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${esc(p[1])}${p[3]?'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button><button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`:''}</li>`).join('')}</ol>`};
+const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${esc(p[1])}${p[3]?role==='host'&&S?.m==='v'&&p[4]!==2?` <small>(${MIC[p[4]||0]})</small>`:'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button><button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`:''}</li>`).join('')}</ol>`};
 const B=(a,l,c='')=>`<button data-a="${a}" class="${c}">${l}</button>`;
 function hostDraw(){
   const q=G.qs[S.n-1]||[],who=id=>esc(P_(id)?.[1]),url=location.href.split('#')[0]+'#'+G.code,tail=`${undo.length?B('undo','Undo last call'):''}`;
@@ -219,18 +281,23 @@ function hostDraw(){
     ${S.pl.length?board(S.pl,'',edit):'<p>Waiting for the first player…</p>'}${B('start','Start the game',"main")}`;
   else if(S.ph==='end')h+=`<h1>${(()=>{const m=Math.max(...S.pl.map(p=>p[2])),w=S.pl.filter(p=>p[2]===m);return!w.length?'Game over':w.length>1?'It\'s a tie!':esc(w[0][1])+' wins!'})()}</h1>${board(S.pl,'',edit)}${B('again','Play again with this room','main')}`;
   else{
-    h+=`<div class="card">${S.cat?`<span class="sm">${esc(S.cat)}</span>`:''}<p class="q">${q[1]?esc(q[1]):'Ask your question out loud'}</p>${q[2]?`<p>Answer: <b>${esc(q[2])}</b></p>`:''}</div>`;
-    if(S.ph==='read')h+=B('open','Open the buzzers','main')+B('reveal','Skip to the answer');
-    if(S.ph==='open')h+=`<h2>${S.out.length?'Still open to the rest':'Buzzers are live'}</h2>`+B('reveal','No one knows, show the answer');
+    h+=`<div class="card">${S.cat?`<span class="sm">${esc(S.cat)}</span>`:''}<p class="q">${q[1]?esc(q[1]):'Ask your question out loud'}</p>${q[2]?`<p>Answer: <b>${esc(shown(q[2]))}</b></p>`:''}</div>`;
+    if(S.ph==='read')h+=B('open',S.m==='v'?'Open the mics':'Open the buzzers','main')+B('reveal','Skip to the answer');
+    if(S.ph==='open'&&S.m==='v')h+=`<h2>Listening to everyone</h2><div class="time"><i></i></div>`+B('stop','Stop and check who was first','main')+B('reveal','Skip, show the answer');
+    else if(S.ph==='check'){const v=ruling(),n=due.size,c2=v[1]&&v[1].t-v[0].t<80;
+      h+=`<div><h2 class="up">${v.length?who(v[0].id)+(n?' so far':''):n?'Listening back…':S.g?.length?'No one got it':'You pick the winner'}</h2><p>${n?`Checking ${n} more phone${n>1?'s':''}.`:v.length?(c2?'Too close to be sure. Listen before you decide.':!v[0].sure?'I think they said it first, but it only sounds close. Have a listen.':'I think they said it first'+(v[1]?`, ${((v[1].t-v[0].t)/1000).toFixed(2)} s ahead of ${who(v[1].id)}.`:'.')):'Play the recordings if you\'re not sure.'}</p></div>`
+        +(v.length?`<button data-a="award" data-i="${esc(v[0].id)}" class="good main" style="background:var(--go);border-color:#04472b">Give ${who(v[0].id)} +${POINTS}</button>`:'')+timeline()+B('reveal','No points, show the answer')}
+    else if(S.ph==='open')h+=`<h2>${S.out.length?'Still open to the rest':'Buzzers are live'}</h2>`+B('reveal','No one knows, show the answer');
     if(S.ph==='judge')h+=`<h2 class="up">${who(S.cur)}</h2><div class="row">${B('wrong','Wrong','main')}${B('right','Right +'+POINTS,'good main')}</div>`;
-    if(S.ph==='reveal')h+=`<h2>${S.win?who(S.win)+' got it, +'+POINTS:'No points this time'}</h2>`+B('next',S.N&&S.n>=S.N?'Show final scores':'Next question','main');
+    if(S.ph==='reveal')h+=`<h2>${S.win?who(S.win)+' got it, +'+POINTS:'No points this time'}</h2>`+B('next',S.N&&S.n>=S.N?'Show final scores':'Next question','main')+(S.m==='v'&&Object.keys(clips).length?timeline():'');
     if(S.bz.length&&S.ph!=='open')h+=`<b>Buzz order</b><ol>${S.bz.map((b,i)=>`<li class="${b[0]===S.cur?'me':''}"><span class="n">${who(b[0])}${S.out.includes(b[0])?', wrong':''}</span><span class="sm">${gap(i)}</span></li>`).join('')}</ol>`;
     h+=`<b>Scores</b>${board(S.pl,'',edit)}`;
   }
   h+=`<div class="row wrap">${tail}${B('edit',edit?'Done editing':'Edit players')}${S.ph!=='lobby'&&S.ph!=='end'?B('end','End game'):''}${B('close',act.sure?'Tap again to close':'Close room')}</div>`;
-  app.innerHTML=h;
+  app.innerHTML=h;countdown(S.e);
   if(S.ph==='lobby'&&!HOSTED)qr(url);
 }
+function countdown(end){const i=$('.time i');if(!i)return;const full=(S||V).e-(S||V).o,o=role==='player'?offset()||0:0;const f=()=>{if(!i.isConnected)return;i.style.width=Math.max(0,Math.min(100,(end-Date.now()-o)/full*100))+'%';$('#mic')?.style.setProperty('--l',Math.min(1,Math.sqrt(Voice.level())*1.6).toFixed(2));requestAnimationFrame(f)};f()}
 async function qr(url){try{if(!window.qrcode)await script('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js');const e=$('#qr');if(!e)return;const c=qrcode(0,'M');c.addData(url);c.make();e.innerHTML=c.createSvgTag({cellSize:4,margin:0,scalable:true})}catch{}}
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&role==='host'){unlock();act[b.dataset.a](b.dataset.i)}});
 
@@ -251,8 +318,34 @@ function onState(s){
   if(role!=='player'||!s||!Array.isArray(s.pl))return;const now=Date.now(),g=s.pong?.[me.id];
   if(g&&sent[g[0]]){const a=sent[g[0]];delete sent[g[0]];samples.push({rtt:now-a,off:g[1]-(a+now)/2});samples=samples.slice(-10)}
   if(s.kick?.includes(me.id))return home('The host removed you from that room.');
+  if(s.m==='v'&&s.ph==='check'&&sentFor!==s.r){sentFor=s.r;record(s)}
   V=s;const k=JSON.stringify({...s,pong:0});if(k!==key){key=k;playDraw()}
 }
+
+/* ---------- player: spoken answers ---------- */
+let sentFor=-1,micErr='';
+async function mic(){
+  micErr='';const mine=me;
+  try{await Voice.micOn(()=>{me.mic=0;net?.push({...me});playDraw()});if(me!==mine||role!=='player')return Voice.micOff();me.mic=1;net?.push({...me});playDraw();
+    Voice.load().then(()=>me.mic=2,()=>me.mic=3).then(()=>{if(!Voice.micLive())me.mic=0;net?.push({...me});if(V)playDraw()})}
+  catch(e){Voice.micOff();me.mic=0;micErr=e?.name==='NotAllowedError'?'Your browser blocked the microphone. Allow it for this site in your browser settings, then tap again.':'Couldn\'t start the microphone. Close other apps using it and try again.';playDraw()}
+}
+async function record(s){
+  const base={id:me.id,r:s.r},o=offset()||0;
+  try{
+    if(!Voice.micLive())throw 0;
+    await sleep(Math.max(0,s.c-o+320-Date.now()));
+    const c=await Voice.cut(s.o-o-600,s.c-o+250);if(!c)throw 0;
+    net.send({...base,clip:1,t0:c.t0+o,pcm:c.pcm.buffer.slice(0)});
+    try{const k=Voice.skip(c.pcm),lag=k/Voice.RATE,pcm=c.pcm.slice(k),late=l=>l.map(([p,a,b,ok])=>[p,a+lag,b+lag,!!ok]);
+      const hits=late(await Voice.listen(pcm,s.g||[]));if(hits.length||!s.g?.length)net.send({...base,heard:1,hits});
+      const w=await Voice.decode(pcm),text=w.map(x=>x.word).join(' ');me.said=[s.r,text];
+      net.send({...base,heard:1,text,...(hits.length||!s.g?.length?{}:{hits:late(Voice.near(w,s.g))})});if(V?.ph==='reveal')playDraw()}
+    catch{net.send({...base,heard:1,fail:1})}
+  }catch{net?.send({...base,clip:1,none:1})}
+}
+const micCard=()=>V.m!=='v'?'':me.mic?`<p class="sm">${me.mic===1?'Getting speech ready. The first time downloads about 45 MB, so use wifi.':'Microphone ready. Hold your phone close when you answer.'}</p>`
+  :`<div class="card"><b>Say your answers out loud</b><p class="sm">Sound is only sent while a question is open. It goes to the host's phone and is gone after the question.</p>${micErr?`<p class="err">${micErr}</p>`:''}<button class="main" id="micon">Turn on my microphone</button></div>`;
 function buzz(e){
   e?.preventDefault();if(!V||V.ph!=='open'&&V.ph!=='judge'||buzzed===V.r||V.bz.some(b=>b[0]===me.id))return;
   const o=offset();buzzed=V.r;me.buzz={r:V.r,t:o===null?null:Math.round(Date.now()+o)};net?.push({...me});navigator.vibrate?.(60);
@@ -264,22 +357,24 @@ function playDraw(){
   if(mine&&!wasFirst)navigator.vibrate?.([150,60,150]);wasFirst=mine;
   const name=id=>esc(s.pl.find(x=>x[0]===id)?.[1]||'Someone');
   let h=top_(esc(p?.[1]||me.name),(p?.[2]||0)+' points');
-  if(s.ph==='lobby')h+=`<div class="stage"><h1>You're in!</h1><p>The host will start soon.</p></div>${board(s.pl,me.id)}`;
+  if(s.ph==='lobby')h+=`<div class="stage"><h1>You're in!</h1><p>The host will start soon.</p></div>${micCard()}${board(s.pl,me.id)}`;
   else if(s.ph==='end'){const r=1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;h+=`<h1>${r===1?'You won!':'You came '+ord(r)}</h1>${board(s.pl,me.id)}`}
   else{
     h+=`<div class="card"><span class="sm">${s.N?`Question ${+s.n} of ${+s.N}`:'Question '+ +s.n}${s.cat?', '+esc(s.cat):''}</span><p class="q">${s.q?esc(s.q):'Listen to the host'}</p>${s.ph==='reveal'&&s.a?`<p>Answer: <b>${esc(s.a)}</b></p>`:''}</div>`;
-    if(s.ph==='reveal')h+=`<h2>${s.win===me.id?'You got it!':s.win?name(s.win)+' got it':'No one got it'}</h2>${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${board(s.pl,me.id)}`;
+    if(s.ph==='reveal')h+=`<h2>${s.win===me.id?'You got it!':s.win?name(s.win)+' got it':'No one got it'}</h2>${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}${board(s.pl,me.id)}`;
+    else if(s.m==='v')h+=!me.mic?micCard():s.ph==='check'?'<div class="stage"><h2>Checking who was first…</h2></div>':`<div class="stage"><div class="house" ${s.ph==='read'?'style="opacity:.45"':''}><div id="mic">${s.ph==='read'?'Wait':'Say it!'}</div></div><p><b>${s.ph==='read'?'Mics open soon':'Say the answer out loud'}</b></p></div>${s.ph==='open'?'<div class="time"><i></i></div>':''}`;
     else if(mine)h+='<div class="stage"><h1 class="up">You\'re up!</h1><p>Say your answer out loud.</p></div>';
     else if(out)h+=`<div class="stage"><h2>Not this one</h2><p>${s.cur?name(s.cur)+' is answering.':'You\'re out until the next question.'}</p></div>`;
     else{const down=i>=0||buzzed===s.r;h+=`<div class="stage"><div class="house"><button id="buzz" class="${down?'down':''}" ${down||s.ph==='read'?'disabled':''}>${down?'In!':s.ph==='read'?'Wait':'Buzz'}</button></div><p><b>${s.ph==='judge'?name(s.cur)+' is answering. '+(i>0?`You're ${ord(i+1)}, ${gap(i,s.bz)}.`:'Buzz to queue up.'):s.ph==='read'?'Buzzers open soon':down?'Checking who was first…':'Hit it when you know it'}</b></p></div>`}
   }
   h+='<div class="row"><button id="leave">Leave room</button></div>';
-  app.innerHTML=h;const b=$('#buzz');if(b){b.onpointerdown=buzz;b.onclick=buzz}
+  app.innerHTML=h;countdown(s.e);if($('#micon'))$('#micon').onclick=mic;const b=$('#buzz');if(b){b.onpointerdown=buzz;b.onclick=buzz}
   $('#leave').onclick=e=>{if(e.target.dataset.s)return home();e.target.dataset.s=1;e.target.textContent='Tap again to leave'};
 }
+const spoke=s=>{const k=(s.rk||[]).find(x=>x[0]===me.id),t=me.said?.[0]===s.r?me.said[1]:'';return(k&&k[1]>0?`<p>You were ${(k[1]/1000).toFixed(2)} s behind the first correct answer.</p>`:'')+(t?`<p class="sm">We heard: “${esc(t)}”</p>`:'')};
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 addEventListener('keydown',e=>{if(e.code==='Space'&&$('#buzz')&&!e.repeat)buzz(e)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&role){awake();if(role==='player'&&net)resync()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&role){awake();if(role==='player'){if(net)resync();if(me?.mic){Voice.wake();setTimeout(()=>{if(role==='player'&&me.mic&&!Voice.micLive()){Voice.micOff();me.mic=0;net?.push({...me});if(V)playDraw()}},900)}}}});
 
 /* ---------- boot: a reload drops you back where you were ---------- */
 const was=store('sessionStorage','tb'),kept=store('localStorage','tb-host');
