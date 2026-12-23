@@ -62,43 +62,47 @@ function isolate(clips){
     for(const o of clips)if(o!==c){const d=at(o,c.t0+c.shift),e=new Float32Array(n);
       for(let i=0,tail=0;i<n;i++){let m=0;for(let k=-2;k<3;k++)m=Math.max(m,o.env[i+d+k]||0);tail=Math.max(m,tail*.82);e[i]=tail} // allow for room echo and small timing slips
       const floor=10**(o.floor/20),big=Math.max(o.peak/8,floor*6),r=[];for(let i=0;i<n;i++)if((o.env[i+d]||0)>big)r.push(c.env[i]/o.env[i+d]);
-      const g=Math.min(.45*c.peak/o.peak,r.length>12?pick(r,.12):.2*c.peak/o.peak)*1.35;for(let i=0;i<n;i++)e[i]*=g;c.bleed.push({o,e})}
+      const g=Math.min(.45*c.peak/o.peak,r.length>12?pick(r,.12):.2*c.peak/o.peak)*1.5;for(let i=0;i<n;i++)e[i]*=g;c.bleed.push({o,e})}
     c.own=Float32Array.from(c.env,(x,i)=>{let p=x*x;for(const b of c.bleed)p-=b.e[i]**2;return Math.sqrt(Math.max(0,p))})}
 }
 const over=(c,i)=>dB(c.own[i]||0)-c.floor;
+// speech keeps going; clicks, lip smacks and bumps don't
+const steady=(c,k,th)=>{if(over(c,k)<th)return false;let n=0;for(let j=0;j<7;j++)n+=over(c,k+j)>=th;return n>=5};
 const power=(e,i,j)=>{let s=0;for(let k=Math.max(0,i);k<Math.min(e.length,j);k++)s+=e[k]**2;return s};
 // With overlapping voices the recogniser can stretch one word across the whole clip. Then trust the sound:
 // take this player's loudest moment in that span and walk out to its edges.
 function settle(c,i,j){
   if(j-i<150)return[i,j];const lo=Math.max(i,0,((c.chirp??400)+200)/10|0),hi=Math.min(c.own.length,j);
-  let p=0,m=0;for(let k=lo;k<hi;k++)if(over(c,k)>m){m=over(c,k);p=k}if(m<12)return null; // nobody spoke into this phone
-  const edge=d=>{let k=p,q=0;while(k>lo&&k<c.own.length&&q<20){q=over(c,k)>Math.max(8,m-26)?0:q+1;k+=d}return k-d*q};
-  return[edge(-1),edge(1)];
+  let p=0,m=0;for(let k=lo;k<hi;k++)if(over(c,k)>m&&steady(c,k,Math.max(8,over(c,k)-26))){m=over(c,k);p=k}if(m<12)return null; // nobody spoke into this phone
+  const th=Math.max(8,m-26);let a=p,q=0,z=p;for(let k=p;k>lo&&q<20;k--)if(steady(c,k,th)){a=k;q=0}else q++;q=0;for(let k=p;k<c.own.length&&q<20;k++)if(over(c,k)>=th){z=k;q=0}else q++;
+  return[a,z];
 }
-const bar=(c,i)=>Math.max(8,Math.max(...Array.from({length:45},(_,k)=>over(c,i+k)))-26);
+const bar=(c,i)=>Math.max(8,Math.max(...Array.from({length:45},(_,k)=>over(c,i+k)))-18);
 function rise(c,i,reach,th=bar(c,i)){ // nearest step where this player's own voice comes up out of quiet
-  const up=k=>{if(over(c,k)<th)return false;for(let j=1;j<6;j++)if(over(c,k-j)>=th)return false;return true};
+  const up=k=>{if(!steady(c,k,th))return false;for(let j=1;j<6;j++)if(over(c,k-j)>=th)return false;return true};
   for(let d=0;d<=reach;d++){if(up(i-d))return i-d;if(up(i+d))return i+d}return null}
 // Word times are good to about 60 ms. The first rise of this player's voice, if near, is more exact.
 function snap(c,i){
   const near=rise(c,i,9);if(near!==null)return near;const th=bar(c,i);
-  if(over(c,i)<th&&over(c,i+1)<th)for(let k=i;k<i+30;k++)if(over(c,k)>=th&&over(c,k+2)>=th)return k; // someone else was mid-answer
+  if(over(c,i)<th&&over(c,i+1)<th)for(let k=i;k<i+30;k++)if(steady(c,k,th))return k; // someone else was mid-answer
   return i;
 }
 function verdict(by,nParts){ // by: {id:{...prepared, hits:[[part,start,end,sure]]}} -> [{id,t,end,sure,via}] earliest first, times on the host clock
-  const ids=Object.keys(by),clips=ids.map(i=>by[i]),got={};isolate(clips);
+  const ids=Object.keys(by),clips=ids.map(i=>by[i]),got={},direct=[];isolate(clips);
   for(const id of ids){const c=by[id],base=c.t0+c.shift;for(const[p,s,e,sure]of c.hits||[]){
     const span=settle(c,s*100|0,e*100|0);if(!span)continue;let[i,j]=span,own=id,via=false;
-    const mine=power(c.own,i,j),all=power(c.env,i,j),long=e-s>=1.5;
-    if(mine<all*.3||dB(Math.sqrt(mine/Math.max(1,j-i)))-c.floor<8){const b=c.bleed.map(b=>[power(b.e,i,j),b.o]).sort((x,y)=>y[0]-x[0])[0];if(!b)continue;own=ids[clips.indexOf(b[1])];via=true}
+    const usual=pick(c.own.subarray(((c.chirp??400)+200)/10|0),.97),mine=power(c.own,i,j),all=power(c.env,i,j),long=e-s>=1.5;
+    if(mine<all*.3||pick(c.own.subarray(Math.max(0,i),j),.8)<usual*.16||dB(Math.sqrt(mine/Math.max(1,j-i)))-c.floor<8){const b=c.bleed.map(b=>[power(b.e,i,j),b.o]).sort((x,y)=>y[0]-x[0])[0];if(!b)continue;own=ids[clips.indexOf(b[1])];via=true}
     else if(!long&&rise(c,i,12)===null){ // talking, but not starting here: did someone else start exactly here?
       const b=c.bleed.find(b=>power(b.e,i,j)>all*.02&&rise(b.o,at(b.o,base+i*10),8)!==null&&power(b.o.own,at(b.o,base+i*10),at(b.o,base+j*10))>power(b.o.env,at(b.o,base+i*10),at(b.o,base+j*10))*.5);if(b){own=ids[clips.indexOf(b.o)];via=true}}
-    const w=by[own],k=snap(w,at(w,base+i*10)),h={t:w.t0+w.shift+k*10,end:base+j*10,sure:!!sure&&!long,via},g=got[own]??={},cur=g[p];
+    if(!via)direct.push([p,base+i*10]);const w=by[own],k=snap(w,at(w,base+i*10)),h={p,raw:base+i*10,t:w.t0+w.shift+k*10,end:base+j*10,sure:!!sure&&!long,via},g=got[own]??={},cur=g[p];
     if(!cur||cur.via&&!via||cur.via===via&&h.t<cur.t)g[p]=h;
   }}
   // an echo of an answer we already have first-hand is not a second answer
   const sound=Object.values(got).flatMap(g=>Object.entries(g).filter(([,h])=>!h.via).map(([p,h])=>[p,h.t]));
   for(const g of Object.values(got))for(const p in g)if(g[p].via&&sound.some(([q,t])=>q===p&&Math.abs(t-g[p].t)<350))delete g[p];
+  // An overheard match only matters if nobody's own phone caught that answer
+  for(const g of Object.values(got))for(const p in g)if(g[p].via&&direct.some(([q,t])=>q===+p&&Math.abs(t-g[p].raw)<350))delete g[p];
   return Object.entries(got).filter(([,g])=>Object.keys(g).length>=nParts).map(([id,g])=>{const v=Object.values(g);return{id,t:Math.min(...v.map(x=>x.t)),end:Math.max(...v.map(x=>x.end)),sure:v.every(x=>x.sure),via:v.some(x=>x.via)}}).sort((a,b)=>a.t-b.t);
 }
 function wav(pcm){const b=new DataView(new ArrayBuffer(44+pcm.length*2)),s=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));s(0,'RIFF');b.setUint32(4,36+pcm.length*2,true);s(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,RATE,true);b.setUint32(28,RATE*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);s(36,'data');b.setUint32(40,pcm.length*2,true);new Int16Array(b.buffer,44).set(pcm);return new Blob([b.buffer],{type:'audio/wav'})}
