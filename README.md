@@ -23,3 +23,7 @@ A TV or laptop can open the same page, enter the room code and choose "Use this 
 ## Look and motion
 
 All styling is in `look.css`. The screen's colour follows the moment (yellow for playing, dark for the countdown and judging, green for a win), and entrance animations run only when the game moves on, never on small updates. Everything respects the reduced motion setting.
+
+## Connections and rejoining
+
+Players connect to the host's phone directly where they can, and through PeerJS's free public relay where they can't, so the same wifi helps but isn't required. Each browser keeps a random player ID in local storage, so closing the page and coming back restores the same name and points. Someone returning on another phone with the same name takes over their old seat once it has been offline for 15 seconds.

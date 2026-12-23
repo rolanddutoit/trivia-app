@@ -72,7 +72,7 @@ async function openRoom(code,isHost,on){
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load the connection library. Check the internet connection.'));document.head.append(s)});
 async function openPeer(code,isHost,on){
   if(!window.Peer)await script('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js');
-  const ID='trivia-buzz-v1-'+code,conns=new Set();let peer,cur=null,dead=false,busy=false,seen=0;
+  const ID='trivia-buzz-v1-'+code,conns=new Set();let peer,cur=null,dead=false,busy=false,seen=0,check=()=>{};
   const mk=()=>new Promise((ok,no)=>{const p=isHost?new Peer(ID,window.PEER_CFG):new Peer(window.PEER_CFG);
     p.once('open',()=>ok(p));p.once('error',e=>{p.destroy();no(e)})});
   for(let i=0;;i++){try{peer=await mk();break}catch(e){if(i>7)throw new Error('Could not open the room ('+e.type+').');say('Connecting…');await sleep(1500)}}
@@ -85,16 +85,18 @@ async function openPeer(code,isHost,on){
       const bye=()=>{conns.delete(c);on.left(c)};c.on('close',bye);c.on('error',bye)});
     peer.on('error',()=>{});
   }else{
-    const dial=()=>{if(dead||busy)return;busy=true;const c=peer.connect(ID,{reliable:true});if(!c){busy=false;return}
-      const fail=()=>{if(conns.delete(c)|busy){busy=false;c.close();if(!dead){say('Looking for the host…');setTimeout(dial,1500)}}};
+    let tries=0;const dial=()=>{if(dead||busy||conns.size)return;busy=true;const c=peer.connect(ID,{reliable:true});if(!c){busy=false;return}
+      const fail=()=>{if(conns.delete(c)|busy){busy=false;c.close();if(!dead){say(V?'Reconnecting. Your points are safe.':'');setTimeout(dial,tries++?1500:250)}}};
       const t=setTimeout(()=>{if(!conns.has(c))fail()},8000);
-      c.on('open',()=>{clearTimeout(t);busy=false;conns.add(c);seen=Date.now();say('');if(cur)c.send(cur)});
+      c.on('open',()=>{clearTimeout(t);busy=false;tries=0;conns.add(c);seen=Date.now();say('');if(cur)c.send(cur)});
       c.on('data',d=>{seen=Date.now();on.state(d)});c.on('close',fail);c.on('error',fail);dial.fail=fail};
     peer.on('error',e=>{if(e.type==='peer-unavailable')dial.fail?.()});
-    timers.push(setInterval(()=>{if(conns.size&&Date.now()-seen>13000)dial.fail?.()},3000)); // pongs normally arrive every 4 s
+    timers.push(setInterval(()=>{if(conns.size&&Date.now()-seen>10000)dial.fail?.()},2000)); // pongs normally arrive every 4 s
+    // the phone just woke or changed network: if the host doesn't answer a ping promptly, call again now
+    check=()=>{const was=seen;setTimeout(()=>{if(dead)return;if(!conns.size)dial();else if(seen===was)dial.fail?.()},1800)};
     dial();
   }
-  return{push(o){cur=o;for(const c of conns)try{if(c.open)c.send(o)}catch{}},send(o){for(const c of conns)if(c.open)c.send(o)},to(c,o){if(c?.open)c.send(o)},close(){dead=true;timers.forEach(clearInterval);peer.destroy()}};
+  return{push(o){cur=o;for(const c of conns)try{if(c.open)c.send(o)}catch{}},send(o){for(const c of conns)if(c.open)c.send(o)},to(c,o){if(c?.open)c.send(o)},check(){revive();check()},close(){dead=true;timers.forEach(clearInterval);peer.destroy()}};
 }
 const open_=(...a)=>(HOSTED?openRoom:openPeer)(...a);
 
@@ -102,8 +104,9 @@ const open_=(...a)=>(HOSTED?openRoom:openPeer)(...a);
 function home(msg=''){
   net?.close();net=null;role=null;if(CANTALK)Voice.micOff();mood('rays');lastK='';app.classList.remove('in');screenOff();store('sessionStorage','tb',null);note=msg;
   let face=store('localStorage','tb-av');if(!Number.isInteger(face)||!Fun.AV[face])face=Math.random()*Fun.AV.length|0;
-  const h=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'',old=store('localStorage','tb-host');
+  const h=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'',old=store('localStorage','tb-host'),last=LAST();
   app.innerHTML=`<div class="hero"><div><h1>Trivia buzzers</h1><p>One phone hosts. Everyone else plays from theirs.</p></div><div class="house"><button class="demo" id="demo" type="button">Try the buzzer</button></div></div><claude-share></claude-share><div id="note" class="err" role="status">${esc(msg)}</div>
+  ${last?`<button class="main good" id="back2">Rejoin room ${esc(last.code)} as ${esc(last.name)}</button>`:''}
   <form class="card" id="join"><h2>${h?'Join room '+esc(h.toUpperCase()):'Join a room'}</h2>
   <label ${h?'hidden':''}>Room code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4 letters" value="${esc(h.toUpperCase())}"></label>
   <label>Your name or team<input id="name" maxlength="16" autocomplete="nickname" value="${esc(store('localStorage','tb-name')||'')}"></label>
@@ -117,6 +120,7 @@ function home(msg=''){
   $('#tv').onclick=()=>{const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c))return say('Enter the room code first, then use this as the big screen.');joinGame(c,'',true)};
   $('#demo').onclick=()=>{Fun.wake();Fun.sfx.buzz(face);navigator.vibrate?.(60);Fun.confetti(50)};
   $('#host').onclick=()=>{store('localStorage','tb-host',null);G=null;setup()};
+  if($('#back2'))$('#back2').onclick=()=>joinGame(last.code,last.name);
   if($('#other'))$('#other').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);home()};
   if(old)$('#resume').onclick=()=>hostGame(old);
 }
@@ -217,7 +221,7 @@ function maker(back){
   draw();
 }
 async function hostGame(g){
-  unlock();Fun.wake();G=g;S=g.S;undo=[];links=new Map();role='host';S.pl.forEach(p=>p[3]=0);S.pong={};
+  unlock();Fun.wake();G=g;S=g.S;undo=[];links=new Map();role='host';S.away=0;S.pl.forEach(p=>p[3]=0);S.pong={};
   store('sessionStorage','tb',{role});awake();mood('rays');app.innerHTML=`<div id="note" class="err" role="status"></div><div class="stage"><h1>Opening the room</h1>${dots}</div>`;
   try{net=await open_(G.code,true,{player:onPlayer,left:onLeft});lost=S.ph==='check';if(S.ph==='ready')begin();if(S.m==='v'&&S.ph==='open')armStop();if(S.ph==='open'&&S.bz.length)resolve();else push()}catch(e){home(e.message)}
 }
@@ -230,13 +234,19 @@ function onPlayer(conn,p){
   if(p?.clip||p?.heard)return onSound(conn,p);
   if(!p||typeof p.id!=='string'||!/^p[a-z0-9]{8,12}$/.test(p.id)||S.kick.includes(p.id))return;
   let me=P_(p.id),dirty=false;const now=Date.now();
-  if(!me){if(S.pl.length>=MAXP)return;let n=String(p.name||'Player').trim().slice(0,16)||'Player',b=n,i=2;while(S.pl.some(x=>x[1].toLowerCase()===n.toLowerCase()))n=b.slice(0,13)+' '+i++;
+  const raw=String(p.name||'Player').trim().slice(0,16)||'Player',unique=()=>{let n=raw,i=2;while(S.pl.some(x=>x!==me&&x[1].toLowerCase()===n.toLowerCase()))n=raw.slice(0,13)+' '+i++;return n};G.raw??={};
+  if(!me){ // someone who has been gone a while and comes back on another phone or browser with the same name gets their seat back
+    const seat=S.pl.find(x=>!x[3]&&x[1].toLowerCase()===raw.toLowerCase()&&now-(heard[x[0]]||0)>15000);
+    if(seat){const was=seat[0];S=G.S=JSON.parse(JSON.stringify({...S,pong:{}}).replaceAll(was,p.id));me=P_(p.id);dirty=true}}
+  if(me&&G.raw[p.id]&&G.raw[p.id]!==raw){me[1]=unique();dirty=true}G.raw[p.id]=raw;
+  if(me&&Number.isInteger(p.av)&&p.av>=0&&me[5]!==p.av){me[5]=p.av;dirty=true}
+  if(!me){if(S.pl.length>=MAXP)return;const n=unique();
     S.pl.push(me=[p.id,n,0,1,0,Number.isInteger(p.av)?p.av:-1]);dirty=true}
   links.set(p.id,conn);heard[p.id]=now;if(!me[3]){me[3]=1;dirty=true}
   const mic=[0,1,2,3].includes(p.mic)?p.mic:0;if(me[4]!==mic){me[4]=mic;dirty=true}
   const b=p.buzz;
   if(b&&S.m!=='v'&&b.r===S.r&&(S.ph==='open'||S.ph==='judge')&&!S.bz.some(x=>x[0]===p.id)){
-    let t=Number.isFinite(b.t)?b.t:now;t=Math.round(Math.min(now,Math.max(t,G.open,now-1500)));
+    let t=Number.isFinite(b.t)?b.t:now;t=Math.round(Math.min(now,Math.max(t,G.open,now-8000)));
     S.bz=[...S.bz,[p.id,t]].sort((x,y)=>x[1]-y[1]);
     if(S.ph==='judge')dirty=true;else if(!graceT)graceT=setTimeout(resolve,GRACE);
   }
@@ -389,23 +399,35 @@ let me=null,V=null,key='',sent={},samples=[],pingT=0,burst=0,buzzed=0,wasFirst=f
 function resync(){samples=[];burst=6;clearTimeout(pingT);ping()}
 function ping(){if(role!=='player')return;me.ping=(me.ping||0)+1;sent={[me.ping]:Date.now(),[me.ping-1]:sent[me.ping-1]};net?.push({...me});pingT=setTimeout(ping,burst-->0?350:4000)}
 const offset=()=>samples.length?samples.reduce((a,b)=>b.rtt<a.rtt?b:a).off:null;
+// Each browser keeps one player ID, so closing the page and coming back is still the same player.
+// A second tab in the same browser gets its own, so two people can't end up sharing a seat.
+const newId=()=>'p'+rnd(10,'abcdefghijklmnopqrstuvwxyz0123456789');let myId='';
+async function whoAmI(code,tv){
+  const old=store('sessionStorage','tb');if(old?.code===code&&old.id){if(myId!==old.id){myId=old.id;navigator.locks?.request('tb-'+myId,()=>new Promise(()=>{})).catch(()=>{})}return myId}
+  if(tv)return newId();const id=store('localStorage','tb-id')||newId();if(id===myId)return id;
+  const free=!navigator.locks||await new Promise(ok=>navigator.locks.request('tb-'+id,{ifAvailable:true},l=>{ok(!!l);if(l)return new Promise(()=>{})}).catch(()=>ok(true)));
+  if(!free)return newId();store('localStorage','tb-id',id);return myId=id;
+}
+const LAST=()=>{const l=store('localStorage','tb-last');return l&&Date.now()-l.at<12*36e5?l:null}; // the room this phone was last in
 async function joinGame(code,name,tv=false){
-  const old=store('sessionStorage','tb');
-  me={id:old?.code===code&&old.id||'p'+rnd(10,'abcdefghijklmnopqrstuvwxyz0123456789'),name,av:store('localStorage','tb-av')??-1,...(tv?{tv:1}:{})};role='player';V=null;key='';buzzed=0;
+  const id=await whoAmI(code,tv);if(!tv)store('localStorage','tb-last',{code,name,at:Date.now()});
+  me={id,name,av:store('localStorage','tb-av')??-1,...(tv?{tv:1}:{})};role='player';V=null;key='';buzzed=0;
   store('sessionStorage','tb',{role,code,name,tv,id:me.id});awake();note='';
   app.innerHTML=`${top_('Room '+esc(code),esc(name))}<div class="stage">${tiles(code)}<h2>Finding the room</h2>${dots}<p id="hint"></p><button id="leave">Cancel</button></div>`;mood('rays');$('#leave').onclick=()=>home();
-  const mine=me;setTimeout(()=>{if(me===mine&&!V&&$('#hint')){say('');$('#hint').textContent='Still looking. Check the code with the host, that their page is open, and that you are both on the same wifi.'}},6000);
+  const mine=me;setTimeout(()=>{if(me===mine&&!V&&$('#hint')){say('');$('#hint').textContent='Still looking. Check the code with the host, and that their page is open on screen. If you are on different networks, try the same wifi.'}},6000);
   try{const n=await open_(code,false,{state:onState});if(me!==mine||role!=='player')return n.close();net=n;resync()}catch(e){if(me===mine&&role==='player')home(e.message)}
 }
 function onState(s){
   if(role==='player'&&s?.media&&s.media===me.want){pix[s.media]=URL.createObjectURL(new Blob([s.data],{type:'image/jpeg'}));delete me.want;got(s.media);if(V)playDraw();return}
   if(role!=='player'||!s||!Array.isArray(s.pl))return;const now=Date.now(),g=s.pong?.[me.id];
   if(g&&sent[g[0]]){const a=sent[g[0]];delete sent[g[0]];samples.push({rtt:now-a,off:g[1]-(a+now)/2});samples=samples.slice(-10)}
-  if(s.bye)return home('The host closed the room.');
-  if(!me.tv&&!s.pl.some(p=>p[0]===me.id)){if(!me.t0)me.t0=now;else if(now-me.t0>7000)return home('That room is full. It holds up to '+MAXP+' players.')}
+  if(s.bye){store('localStorage','tb-last',null);return home('The host closed the room.')}
+  if(!me.tv&&!s.pl.some(p=>p[0]===me.id)){if(!me.t0)me.t0=now;else if(now-me.t0>7000)store('localStorage','tb-last',null);if(now-me.t0>7000)return home('That room is full. It holds up to '+MAXP+' players.')}
+  if(s.kick?.includes(me.id)){store('localStorage','tb-last',null);store('localStorage','tb-id',null);myId=''}
   if(s.kick?.includes(me.id))return home('The host removed you from that room.');
   if(!me.tv&&s.m==='v'&&s.ph==='check'&&sentFor!==s.r){sentFor=s.r;record(s)}
   if(s.im&&me.have!==s.im.id&&asked!==s.im.id){asked=s.im.id;if(s.im.own&&!pix[s.im.id]){me.want=s.im.id;net?.push({...me})}else got(s.im.id,src(s.im))}
+  if(s.away!==V?.away&&(s.away||V))say(s.away?"The host's phone is paused. Hang on, your points are safe.":'');
   V=s;const k=JSON.stringify({...s,pong:0});if(k!==key){key=k;playDraw()}
 }
 
@@ -481,11 +503,17 @@ const tally=s=>`<div class="tally" aria-label="Points so far">${[...s.pl].sort((
 const spoke=s=>{const k=(s.rk||[]).find(x=>x[0]===me.id),t=me.said?.[0]===s.r?me.said[1]:'';return(k&&k[1]>0?`<p>You were ${(k[1]/1000).toFixed(2)} s behind the first correct answer.</p>`:'')+(t?`<p class="sm">We heard: “${esc(t)}”</p>`:'')};
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 addEventListener('keydown',e=>{if(e.code==='Space'&&$('#buzz')&&!e.repeat)buzz(e)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&role){awake();if(role==='player'){if(net)resync();if(me?.mic){Voice.wake();setTimeout(()=>{if(role==='player'&&me.mic&&!Voice.micLive()){Voice.micOff();me.mic=0;net?.push({...me});if(V)playDraw()}},900)}}}});
+document.addEventListener('visibilitychange',()=>{
+  if(role==='host'&&S&&net){S.away=document.visibilityState==='hidden'?1:0;net.push(S)} // tell players why it has gone quiet
+  if(document.visibilityState==='visible'&&role){awake();net?.check?.();if(role==='player'){if(net)resync();if(me?.mic){Voice.wake();setTimeout(()=>{if(role==='player'&&me.mic&&!Voice.micLive()){Voice.micOff();me.mic=0;net?.push({...me});if(V)playDraw()}},900)}}}});
+
+for(const e of['online','pageshow'])addEventListener(e,()=>{if(net){net.check?.();if(role==='player')resync()}});
 
 /* ---------- boot: a reload drops you back where you were ---------- */
 const was=store('sessionStorage','tb'),kept=store('localStorage','tb-host');
-if(was?.role==='player')joinGame(was.code,was.name,was.tv);else if(was?.role==='host'&&kept)hostGame(kept);else home();
+if(was?.role==='player')joinGame(was.code,was.name,was.tv);else if(was?.role==='host'&&kept)hostGame(kept);
+else if(LAST()&&location.hash.slice(1).toUpperCase()===LAST().code)joinGame(LAST().code,LAST().name); // scanned the same QR code again
+else home();
 }
 </script>
 </body>
