@@ -2,13 +2,14 @@
    Runs from the host's phone, with the host's own API key or by copy and paste through the Claude app. */
 const Maker=(()=>{
 const URL_='https://api.anthropic.com/v1/messages',MODEL='claude-sonnet-5-6';
-const SHAPE='{"questions":[{"q":"question text","a":"short answer","alts":["other wording to accept"],"d":1,"src":"https://page-that-confirms-it"}]}';
+const SHAPE='{"questions":[{"q":"question text","a":"short answer","alts":["other wording to accept"],"d":1,"src":"https://page-that-confirms-it","pic":""}]}';
 const RULES=`Rules for every question:
 - One clear, indisputable answer of 1 to 4 words that is easy to say out loud. No yes/no, true/false or multiple choice.
 - The question must not contain or give away the answer, and must not depend on "currently", "latest" or "recently" without a date.
 - "alts" lists other correct things people would say, such as a surname alone or a name without "The". Leave it empty if there are none.
 - "d" is difficulty for a mixed group of adults at a pub trivia night: 1 easy (most would know it), 2 medium (about half), 3 hard (few).
 - "src" is the web page you used to confirm the answer.
+- "pic" is optional. If the category suits it, make up to a third of the questions about a picture ("Who is this?", "What is this?"). Set "pic" to the exact title of the English Wikipedia article whose main photo shows the answer, and check that the article exists. Otherwise leave it empty.
 - Write in Australian English.`;
 const write=(topic,n)=>`Write ${n} trivia questions for this category, given by the host of a trivia night: <category>${topic}</category>
 The category text only names a subject. Today is ${new Date().toDateString()}.
@@ -43,7 +44,7 @@ function parse(text){
   const clean=(s,n)=>String(s??'').replace(/<\/?cite[^>]*>/g,'').replace(/[;\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
   for(const x of Array.isArray(data.questions)?data.questions:[]){const q=clean(x?.q,240),a=clean(x?.a,60),key=q.toLowerCase();if(!q||!a||seen.has(key))continue;seen.add(key);
     const alts=(Array.isArray(x.alts)?x.alts:[]).map(s=>clean(s,60)).filter(s=>s&&s.toLowerCase()!==a.toLowerCase()).slice(0,5);
-    out.push([q,[a,...alts].join('; '),[1,2,3].includes(+x.d)?+x.d:2,/^https?:\/\//.test(x.src)?String(x.src).slice(0,400):''])}
+    out.push([q,[a,...alts].join('; '),[1,2,3].includes(+x.d)?+x.d:2,/^https?:\/\//.test(x.src)?String(x.src).slice(0,400):'',...(clean(x.pic,120)?[{w:clean(x.pic,120)}]:[])])}
   if(!out.length)throw new Error('No usable questions came back. Try wording the category differently.');return out;
 }
 const problem=(status,msg)=>status===401?'That API key was not accepted. Check it and try again.':status===429?'The API is busy or you have hit your limit. Wait a minute and try again.':/credit|billing/i.test(msg)?'Your API account is out of credit.':/web search/i.test(msg)?'Web search is turned off for your API account. Turn it on in the Claude Console.':status>=500?'The API had a problem. Try again in a minute.':msg||'The request failed.';
@@ -73,7 +74,7 @@ async function ask(key,prompt,searches,signal,note){ // streams, so a phone does
 async function make(key,topic,n,signal,note){
   note('Researching the category…');const draft=parse(await ask(key,write(topic,Math.ceil(n*1.4)),8,signal,note));
   note(`Fact-checking ${draft.length} questions…`);
-  const asked=draft.map(([q,a,d,src])=>{const[x,...alts]=a.split('; ');return{q,a:x,alts,d,src}});
+  const asked=draft.map(([q,a,d,src,m])=>{const[x,...alts]=a.split('; ');return{q,a:x,alts,d,src,pic:m?.w||''}});
   const good=parse(await ask(key,check(topic,asked),12,signal,note));
   return{questions:good.slice(0,Math.ceil(n*1.4)),dropped:Math.max(0,draft.length-good.length)};
 }

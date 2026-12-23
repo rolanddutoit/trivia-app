@@ -13,3 +13,9 @@ In "Say it out loud" games each phone records while a question is open, turns th
 ## Questions
 
 Built-in questions live in `questions.js`, each marked easy, medium or hard. Hosts can also make their own categories: `maker.js` has Claude research questions on the web and then fact-check every one in a second pass. It uses the host's own API key, kept only on their phone, or copy and paste through the Claude app. No key is stored in this repo.
+
+## Pictures, video and the big screen
+
+`fun.js` handles media, sounds and confetti. Flags (MIT, from flag-icons) and country outlines (Natural Earth, public domain) are in `pics/`. Landmark and animal photos come from Wikipedia at play time, freely licensed ones only, with the credit shown on the answer screen. Photos and videos that hosts add stay in their own browser; pictures go straight to players' phones, and videos play on the host's.
+
+A TV or laptop can open the same page, enter the room code and choose "Use this as the big screen".
