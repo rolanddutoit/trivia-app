@@ -330,7 +330,7 @@ function hostDraw(){
     h+=`<div class="card">${S.cat||S.lv?`<span class="sm">${[esc(S.cat),LV[S.lv]].filter(Boolean).join(', ')}</span>`:''}<p class="q">${q[1]?esc(q[1]):'Ask your question out loud'}</p>${q[2]?`<p>Answer: <b>${esc(shown(q[2]))}</b></p>`:''}</div>`;
     if(S.ph==='read')h+=B('open',S.m==='v'?'Open the mics':'Open the buzzers','main')+B('skip','Skip this question');
     if(S.ph==='open'&&S.m==='v')h+=`<h2>Listening to everyone</h2><div class="time"><i></i></div>`+B('stop','Stop and check who was first','main')+`<div class="row">${B('skip','Skip question')}${B('reveal','Show the answer')}</div>`;
-    else if(S.ph==='check'){const v=ruling(),n=due.size,c2=v[1]&&v[1].t-v[0].t<80;
+    else if(S.ph==='check'){const v=ruling(),n=due.size,c2=v[1]&&v[1].t-v[0].t<150;
       h+=`<div><h2 class="up">${v.length?who(v[0].id)+(n?' so far':''):n?'Listening back…':S.g?.length?'No one got it':'You pick the winner'}</h2><p>${n?`Checking ${n} more phone${n>1?'s':''}.`:v.length?(c2?'Too close to be sure. Listen before you decide.':!v[0].sure?'I think they said it first, but it only sounds close. Have a listen.':'I think they said it first'+(v[1]?`, ${((v[1].t-v[0].t)/1000).toFixed(2)} s ahead of ${who(v[1].id)}.`:'.')):'Play the recordings if you\'re not sure.'}</p></div>`
         +(v.length?`<button data-a="award" data-i="${esc(v[0].id)}" class="good main" style="background:var(--go);border-color:#04472b">Give ${who(v[0].id)} +${POINTS}</button>`:'')+timeline()+`<div class="row">${B('skip','Skip question')}${B('reveal','No points')}</div>`}
     else if(S.ph==='open')h+=`<h2>${S.out.length?'Still open to the rest':'Buzzers are live'}</h2>`+`<div class="row">${B('skip','Skip question')}${B('reveal','Show the answer')}</div>`;
