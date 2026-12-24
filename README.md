@@ -13,6 +13,7 @@ The person running the game can play too. The room lives on the server, so it ca
 | `api/room.js` | Live connections (WebSocket). Room state is in Redis, so any copy of the function can serve any phone |
 | `api/clip.js` | Recordings (10 minutes) and the host's own pictures (6 hours) |
 | `voice.js`, `speech/` | Recording, speech recognition on the phone, and working out who spoke first |
+| `stats.js` | Win rates, answer rates and speed, by category and against other players. Past games are kept in each browser |
 | `questions.js`, `maker.js`, `fun.js` | Questions, custom categories, sounds and pictures |
 
 ## Running it

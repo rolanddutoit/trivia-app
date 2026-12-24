@@ -4,7 +4,7 @@
   --ask:light-dark(#21103a,#ffd02e);--askink:light-dark(#fff,#21103a);--pop:cubic-bezier(.2,1.6,.4,1);--out:cubic-bezier(.2,.8,.2,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{height:100%}html{background:var(--was,#ffd02e);overflow-x:clip}main{overflow-x:clip}
+html,body{height:100%}html{background:var(--was,light-dark(#ffd02e,#21103a));overflow-x:clip}main{overflow-x:clip}
 body{margin:0;color:var(--ink);font:500 17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
 /* screen colour, which wipes open from the centre when the moment changes, and turning rays for the big moments */
 body::before,body::after{content:"";position:fixed;z-index:-1;pointer-events:none}
@@ -106,3 +106,12 @@ body.tv .crowd{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}body.tv
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 li:has(.crown){flex-wrap:wrap}li .crown{flex:1 0 100%;min-height:44px}
+
+/* difficulty for each category: the name above, three equal buttons below, so every row lines up */
+.per{display:grid;gap:6px}.per .lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.per+.per{border-top:2px solid var(--soft);padding-top:12px}
+/* stats */
+.stats{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0;background:var(--bg);color:var(--ink);padding:max(14px,env(safe-area-inset-top)) max(16px,calc(50vw - 264px)) max(24px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}.stats[open]{display:grid;gap:16px;align-content:start}
+.stats .scroll{overflow-x:auto}.stats table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.stats td,.stats thead th{text-align:right;padding:4px 0 4px 8px;font-size:15px}.stats thead th{font-weight:500}.stats thead th:first-child,.stats tbody th{text-align:left;padding-left:0}.stats td{font-weight:800}
+.stats th button{border:0;padding:6px 10px;margin:2px 0;min-height:44px;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--soft)}.stats th button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sbar,.h2h{display:grid;gap:5px}.sbar>div,.h2h>div{display:flex;gap:10px;justify-content:space-between;align-items:baseline}.sbar>div b:first-child{flex:1;overflow-wrap:anywhere}.sbar span{font-size:15px}.sbar>i,.h2h>i{display:block;position:relative;height:14px;border-radius:7px;background:var(--soft)}
+.sbar u,.h2h u{display:block;height:100%;border-radius:7px;background:light-dark(#0b7a4b,#35b57c)}.h2h>i{background:light-dark(#e3242b,#f0646a);overflow:hidden}.h2h u{border-radius:0;border-right:3px solid var(--card)}.sbar s{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink)}

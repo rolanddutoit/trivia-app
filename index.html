@@ -6,15 +6,16 @@
 <meta name="claude:search" content="Live multiplayer trivia night game for phones. One person runs a room and can play too, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the game works out who said it first, with a timeline of waveforms to check. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="look.css?v=9">
+<link rel="stylesheet" href="look.css?v=10">
 </head>
 <body>
 <div id="screen" hidden></div>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
-<script src="questions.js?v=9"></script>
-<script src="maker.js?v=9"></script>
-<script src="fun.js?v=9"></script>
-<script src="voice.js?v=9"></script>
+<script src="questions.js?v=10"></script>
+<script src="maker.js?v=10"></script>
+<script src="fun.js?v=10"></script>
+<script src="voice.js?v=10"></script>
+<script src="stats.js?v=10"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -106,6 +107,7 @@ let sending=0;async function upload(files){ // your own pictures, so every phone
 }
 /* ---------- a new state from the server ---------- */
 function onState(s){
+  if(!s.log&&S?.gk===s.gk&&S?.log)s.log=S.log;Stats.save(s,s.pl?.some(p=>p[0]===me.id)?me.id:'');if(!['lobby','reveal','end'].includes(s.ph))Stats.close();
   const was=S,moved=!was||was.r!==s.r||was.ph!==s.ph;S=s;
   if(s.bye){store('localStorage','tb-last',null);return home('That game has been closed.')}
   if(moved&&was&&s.adm&&s.ph!=='lobby'||s.ph==='ready')editing=editing&&s.adm===2&&s.ph==='lobby'?editing:false;
@@ -130,6 +132,7 @@ function onState(s){
 }
 let onScreen='';
 const P_=id=>S.pl.find(p=>p[0]===id);
+const statsLink=s=>['lobby','reveal','end'].includes(s.ph)?'<button type="button" data-stats>Stats</button>':'',statsBig='<button type="button" data-stats>See the stats</button>';
 /* ---------- home ---------- */
 function home(msg=''){
   net?.close();net=null;S=me=null;editing=edit=false;hush();if(CANTALK)Voice.micOff();mood('rays');lastK='';app.classList.remove('in');screenOff();store('sessionStorage','tb',null);note=msg;
@@ -142,14 +145,14 @@ function home(msg=''){
   <label>Your name or team<input id="name" maxlength="16" autocomplete="nickname" value="${esc(store('localStorage','tb-name')||'')}"></label>
   <div class="avs" role="group" aria-label="Pick your character. Each has its own buzzer sound.">${Fun.AV.map((a,i)=>`<button type="button" data-av="${i}" aria-pressed="${i===face}">${a}</button>`).join('')}</div>
   <button class="main">Get my buzzer</button><button type="button" id="tv" ${h?'hidden':''}>Use this as the big screen</button></form>${h?'<button type="button" id="other">Different room, or host a game</button>':''}
-  <div class="card" ${h?'hidden':''}><h2>Run the night</h2><p class="sm">You can run the game and still play in it.</p><button id="host">Start a new game</button></div><span></span>`;
+  <div class="card" ${h?'hidden':''}><h2>Run the night</h2><p class="sm">You can run the game and still play in it.</p><button id="host">Start a new game</button></div>${Stats.past().length?'<button type="button" id="mystats">My stats</button>':''}<span></span>`;
   $('#join').onsubmit=e=>{e.preventDefault();const c=$('#code').value.trim().toUpperCase(),n=$('#name').value.trim();
     if(!/^[A-Z]{4}$/.test(c))return say('Enter the 4-letter code from the host.');if(!n)return say('Enter a name so the host knows who buzzed.');
     store('localStorage','tb-name',n);store('localStorage','tb-av',face);joinGame(c,n)};
   app.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{face=+b.dataset.av;Fun.wake();Fun.sfx.buzz(face);app.querySelectorAll('[data-av]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#tv').onclick=()=>{const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c))return say('Enter the room code first, then use this as the big screen.');joinGame(c,'',true)};
   $('#demo').onclick=()=>{Fun.wake();Fun.sfx.buzz(face);navigator.vibrate?.(60);Fun.confetti(50)};
-  $('#host').onclick=()=>setup();
+  $('#host').onclick=()=>setup();if($('#mystats'))$('#mystats').onclick=()=>Stats.open();
   if($('#back2'))$('#back2').onclick=()=>joinGame(last.code,last.name);
   if($('#other'))$('#other').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);home()};
 }
@@ -171,7 +174,7 @@ function setup(){
   ${talk()?`<b>Seconds to answer</b><div class="row wrap">${[5,10,15,20].map(n=>pr('secs',n,n)).join('')}</div>`:''}</div>`:''}
   <div class="card"><b>Questions</b><div class="row wrap">${pr('src','packs','Ready-made')}${pr('src','own','My own')}${pr('src','none','Buzzers only')}</div>
   ${o.src==='packs'?`<b>Categories</b><div class="row wrap">${[...Object.keys(PACKS),...Object.keys(CATS())].map(p=>pr('packs',p,esc(p))).join('')}</div><div class="row"><button type="button" id="all">${o.packs.length?'Clear all':'Pick all'}</button><button type="button" id="new">Make a new category</button></div>
-  <b>Difficulty</b>${o.each?o.packs.map(c=>`<div class="row sp wrap"><span class="sm">${esc(c)}</span><span class="row lv">${[1,2,3].map(d=>`<button type="button" data-per="${esc(c)}" data-d="${d}" aria-pressed="${levels(c).includes(d)}">${LV[d]}</button>`).join('')}</span></div>`).join(''):`<div class="row wrap">${[1,2,3].map(d=>`<button type="button" data-lv="${d}" aria-pressed="${o.lv.includes(d)}">${LV[d]}</button>`).join('')}</div>`}
+  <b>Difficulty</b>${o.each?o.packs.map(c=>`<div class="per" role="group" aria-label="${esc(c)}"><b class="sm">${esc(c)}</b><span class="lv">${[1,2,3].map(d=>`<button type="button" data-per="${esc(c)}" data-d="${d}" aria-pressed="${levels(c).includes(d)}">${LV[d]}</button>`).join('')}</span></div>`).join(''):`<div class="row wrap">${[1,2,3].map(d=>`<button type="button" data-lv="${d}" aria-pressed="${o.lv.includes(d)}">${LV[d]}</button>`).join('')}</div>`}
   <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length} questions match${fits().length<o.n?', so the game will be '+fits().length+' long':''}.</p>`
   :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label><p class="sm">Accept more than one answer with a semicolon: Steven Spielberg; Spielberg${o.play==='yes'?'. You sit out questions you wrote yourself.':''}</p>`
   :`<p>You ask the questions out loud. ${talk()?'You pick the winner from the recordings, because the game has no answer to listen for.':'Phones show only the buzzer and the scores.'}</p>`}</div>
@@ -337,7 +340,7 @@ function hostDraw(){ // runs the game without playing, so this phone may see the
   const big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`,scores=s.pl.length?board(s.pl,me.id,edit):'<p>No players yet. They can still join with the room code.</p>';
   if(s.ph==='lobby')h+=invite()+(edit?board(s.pl,me.id,true):s.pl.length?crowd(s.pl):'<p style="text-align:center"><b>Waiting for the first player</b></p>')+'<p class="sm" style="text-align:center">Got a TV or laptop? Open the same page on it, enter the code and choose “Use this as the big screen”.</p>';
   else if(s.ph==='ready')h+=getReady(s);
-  else if(s.ph==='end'){const m=Math.max(...s.pl.map(p=>p[2])),w=s.pl.filter(p=>p[2]===m);h+=big('',!w.length?'Game over':w.length>1?"It's a tie!":esc(w[0][1])+' wins!')+podium(s.pl)+`<div class="late">${scores}</div>`}
+  else if(s.ph==='end'){const m=Math.max(...s.pl.map(p=>p[2])),w=s.pl.filter(p=>p[2]===m);h+=big('',!w.length?'Game over':w.length>1?"It's a tie!":esc(w[0][1])+' wins!')+podium(s.pl)+`<div class="late">${scores}</div>`+(s.log?.length?statsBig:'')}
   else if(s.ph==='judge'){const wait=s.bz.filter(b=>b[0]!==s.cur&&!s.out.includes(b[0]));
     h+=big(pic(s.cur),esc(P_(s.cur)?.[1]),`<p>${wait.length?who(wait[0][0])+' is next if they miss.':'Is this right?'}</p>`)+`<div class="who" style="padding:0">${s.ans?`<p class="tag">The answer is</p><p class="ans">${esc(s.ans)}</p>`:'<p class="ans">Your call</p>'}</div>`+ask(true)+(s.bz.length>1?order(s):'')+(edit?scores:'')}
   else if(s.ph==='check'){const v=s.v||[],w=v[0],close=v[1]&&v[1].t-w.t<250;
@@ -345,7 +348,7 @@ function hostDraw(){ // runs the game without playing, so this phone may see the
     h+=ask(true)+(edit?scores:'')}
   else if(s.ph==='reveal')h+=big(s.win?pic(s.win):'',s.win?esc(P_(s.win)?.[1])+' got it!':'No points this time',`${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${s.win?`<span class="plus">+${pts(s)}</span>`:''}`)+(s.im?ask(true):'')+scores+(s.m==='v'&&Object.keys(clips).length?`<details><summary>Listen again</summary><div style="display:grid;gap:12px">${timeline()}</div></details>`:'');
   else h+=ask()+(s.ph==='read'?`<h2>Read it out, then open ${s.m==='v'?'the mics':'the buzzers'}</h2>`:s.m==='v'?'<div class="time"><i></i></div><h2>Listening to everyone</h2>':`<h2>${s.out.length?'Still open to everyone else':'Buzzers are live'}</h2>`)+scores;
-  h+=`<div class="tools">${tools(s)}</div><div class="act">${controls(s)}</div>`;finish(h,s.r+s.ph+s.cur+(s.pick||0));
+  h+=`<div class="tools">${s.ph==='end'?'':statsLink(s)}${tools(s)}</div><div class="act">${controls(s)}</div>`;finish(h,s.r+s.ph+s.cur+(s.pick||0));
 }
 const order=s=>`<ol>${s.bz.map((b,i)=>`<li class="${b[0]===s.cur?'me':''}"><span class="n">${nm(P_(b[0]))}${s.out.includes(b[0])?', wrong':''}</span><span class="sm">${gap(i,s.bz)}</span></li>`).join('')}</ol>`;
 const givers=s=>s.pl.map(p=>`<button data-a="award" data-i="${esc(p[0])}">Give ${nm(p)} +${pts(s)}</button>`).join('');
@@ -390,7 +393,7 @@ function playDraw(){
   let h=top_(nm(p)||esc(me.name),(p?.[2]||0)+' points'+(s.n>0&&s.pl.length>1&&s.pl.some(x=>x[2])?', '+ord(place(s,p)):''));
   if(s.ph==='lobby')h+=s.adm===2?invite()+micCard()+(edit?board(s.pl,me.id,true):crowd(s.pl,me.id)):`<div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're in!</h1><p>${s.solo?'The host':boss} will start soon.</p></div>${micCard()}${crowd(s.pl,me.id)}`;
   else if(s.ph==='ready')h+=getReady(s);
-  else if(s.ph==='end'){const r=place(s,p);h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id,edit&&s.adm===2)}</div>`}
+  else if(s.ph==='end'){const r=place(s,p);h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id,edit&&s.adm===2)}</div>`+(s.log?.length?statsBig:'')}
   else{
     const ask=small=>`<div class="ask ${small?'small':''}">${meta(s,s.N?`${+s.n} of ${+s.N}`:'Question '+ +s.n)}<p class="q">${s.q?esc(s.q):s.solo?'Listen to the host':'Listen for the question'}</p>${s.vid&&!small&&!s.adm?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} ${s.solo?'the host':boss}'s phone.</p>`:''}${picture(s)}</div>`;
     if(s.ph==='reveal'){const w=P_(s.win),won=s.win===me.id;h+=`<div class="who">${w?`<i>${Fun.av(w[5])}</i>`:''}<h1>${won?'You got it!':w?esc(w[1])+' got it':'No one got it'}</h1>${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${won?`<span class="plus">+${pts(s)}</span>`:''}${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}</div>`;
@@ -406,7 +409,7 @@ function playDraw(){
     else{const down=i>=0||buzzed===s.r;h+=`<div class="stage"><div class="house"><button id="buzz" class="${down?'down':''}" ${down||s.ph==='read'?'disabled':''}>${down?'In!':s.ph==='read'?'Wait':'Buzz'}</button></div><p><b>${s.ph==='judge'?name(s.cur)+' is answering. '+(i>0?`You're ${ord(i+1)}, ${gap(i,s.bz)}.`:s.solo?'Buzz to queue up.':''):s.ph==='read'?'Buzzers open soon':down?'Checking who was first…':'Hit it when you know it'}</b></p></div>`}
   }
   if(['read','open','judge','check'].includes(s.ph))h+=edit&&s.adm===2?board(s.pl,me.id,true):tally(s);
-  h+=`<div class="tools" style="margin-top:auto">${tools(s)}${s.adm===2?'':'<button id="leave">Leave room</button>'}</div>`;
+  h+=`<div class="tools" style="margin-top:auto">${s.ph==='end'?'':statsLink(s)}${tools(s)}${s.adm===2?'':'<button id="leave">Leave room</button>'}</div>`;
   if(s.adm){const c=controls(s);if(c||s.adm===1)h+=`<div class="act">${s.adm===1&&s.ph!=='open'?`<p class="sm" style="text-align:center">${s.solo?'The host':boss} dropped out, so you're keeping things moving.</p>`:''}${c}</div>`}
   finish(h,s.r+s.ph+(mine?1:0)+(out?1:0)+(s.sh||0)+(s.ch?1:0)+(s.pick||0));
 }
@@ -425,6 +428,7 @@ const place=(s,p)=>1+s.pl.filter(x=>x[2]>(p?.[2]||0)).length;
 const tally=s=>`<div class="tally" aria-label="Points so far">${[...s.pl].sort((a,b)=>b[2]-a[2]).map(x=>`<span class="${x[0]===me.id?'me':''}">${nm(x)} ${+x[2]||0}</span>`).join('')}</div>`;
 const spoke=s=>{const k=(s.rk||[]).find(x=>x[0]===me.id),t=said?.[0]===s.r?said[1]:'';return(k&&k[1]>0&&s.win!==me.id?`<p>You were ${(k[1]/1000).toFixed(2)} s behind the first correct answer.</p>`:'')+(t?`<p class="sm">We heard: “${esc(t)}”</p>`:'')};
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+app.addEventListener('click',e=>{if(S&&me&&e.target.closest('[data-stats]'))Stats.open({s:S,me:me.id})});
 addEventListener('keydown',e=>{if(e.code==='Space'&&$('#buzz')&&!e.repeat)buzz(e)});
 const back=()=>{if(!net)return;awake();net.check();net.sync();if(me?.mic){Voice.wake();setTimeout(()=>{if(me?.mic&&!Voice.micLive()){Voice.micOff();me.mic=0;net?.send({mic:0});if(S&&!editing)draw_()}},900)}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')back()});for(const e of['online','pageshow'])addEventListener(e,back);

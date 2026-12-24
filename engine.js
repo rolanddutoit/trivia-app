@@ -1,6 +1,6 @@
 /* The rules of the game, with no browser or network code. The server holds one room object R per game and passes it
    through step(); view() is what one person is allowed to see. Same input, same output, so any server copy can run it. */
-const Voice=typeof require!=='undefined'?require('./voice.js'):window.Voice;
+const Voice=typeof require!=='undefined'?require('./voice.js'):window.Voice,Stats=typeof require!=='undefined'?require('./stats.js'):window.Stats;
 const Engine=(()=>{
 const POINTS=10,MAXP=24,GRACE=350,CD=2700;
 const str=(x,n)=>String(x??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n),int=(x,a,b,d)=>Number.isInteger(x)&&x>=a&&x<=b?x:d;
@@ -30,7 +30,8 @@ const sitting=(R,q)=>q[5]&&!R.solo?R.owner:''; // you can't play a question you 
 const keep=R=>{R.undo.push(JSON.stringify({ph:R.S.ph,pl:R.S.pl.map(p=>[p[0],p[2]]),bz:R.S.bz,cur:R.S.cur,out:R.S.out,win:R.S.win,a:R.S.a,sh:R.S.sh,st:R.S.st,by:R.S.by}));R.undo=R.undo.slice(-8)};
 function score(R,id){const S=R.S,p=P(R,id);if(!p)return;p[2]+=pts(S);S.st=S.st&&S.st[0]===id?[id,S.st[1]+1]:[id,1]}
 function reveal(R,qs){const S=R.S;S.ph='reveal';R.wait='';S.a=shown(Q(R,qs)[2]);if(!S.win)S.st=0}
-function next(R,qs,now){const S=R.S;R.undo=[];if(S.N&&S.n>=S.N)return end(R);
+const logged=S=>{if(S.ph==='reveal')S.log=Stats.add(S.log,Stats.entry(S,(S.v||[]).map(x=>[x.id,x.t])))}; // finished questions, for the stats
+function next(R,qs,now){const S=R.S;logged(S);S.gk??=now;R.undo=[];if(S.N&&S.n>=S.N)return end(R);
   S.n++;S.r++;const q=Q(R,qs);Object.assign(S,{cat:q[0],lv:q[3],q:'',a:'',sh:0,rk:0,v:0,snd:0,due:0,pick:0,ch:0,by:0,bz:[],cur:'',out:[],win:'',im:0,vid:0,x2:R.o.dbl&&S.N>1&&S.n===S.N?1:0,ph:'ready',cd:0,sit:sitting(R,q)});R.has={};
   const m=q[4];R.t=now;if(m&&m.w){R.wait='media';return}if(m&&m.f)S.im={id:m.f,u:'/api/clip?k='+m.f};else if(m&&m.u)S.im={id:m.u,u:m.u};ready(R,qs,now)}
 function ready(R,qs,now){if(R.S.im){R.wait='have';R.t=now;if(!R.S.pl.some(p=>p[3]))count(R,qs,now)}else count(R,qs,now)}
@@ -46,7 +47,7 @@ function settle(R,qs,late){ // everyone's sound is in (or time is up): work out 
   S.rk=S.v.map(x=>[x.id,x.t-S.v[0].t]);if(!S.g.length||R.solo){S.pick=1;return} // a separate host decides; so does whoever runs it when there's no answer to listen for
   keep(R);if(S.v.length){S.win=S.v[0].id;S.by='auto';score(R,S.win)}reveal(R,qs)}
 function resolve(R){const S=R.S;R.wait='';if(S.ph!=='open')return;const b=nextUp(S);if(b){S.ph='judge';S.cur=b[0];S.sh=0}}
-function end(R){const S=R.S;R.wait='';S.ph='end';S.cur='';S.im=0;S.vid=0;S.snd=0}
+function end(R){const S=R.S;logged(S);R.wait='';S.ph='end';S.cur='';S.im=0;S.vid=0;S.snd=0}
 function skip(R,qs,now){const S=R.S;if(S.N){const x=R.spare.shift();if(x!==undefined)R.ord[S.n-1]=x;else{R.ord.splice(S.n-1,1);S.N--;if(!S.N)return end(R)}}S.n--;next(R,qs,now)}
 const{unpack}=Voice;
 
@@ -115,7 +116,7 @@ function view(R,qs,id){
   S.adm=adm;S.own=R.owner;S.solo=R.solo?1:0;S.undo=adm===2?R.undo.length:0;if(adm===1)S.away=1;
   if(S.n>0&&S.ph!=='lobby'&&S.ph!=='end'){S.hasA=q[2]?1:0;if(full&&(R.solo||S.sit===id))S.ans=shown(q[2])}
   if(S.snd&&!(S.ch||adm&&(S.pick||R.solo)&&S.ph!=='check'||adm&&S.pick))delete S.snd; // recordings' outlines only go where they are shown
-  if(S.vid&&!adm)S.vid={k:S.vid.k};if(S.ph!=='check')delete S.g;return S;
+  if(S.vid&&!adm)S.vid={k:S.vid.k};if(S.ph!=='check')delete S.g;if(!['lobby','reveal','end'].includes(S.ph))delete S.log;return S;
 }
 return{create,fresh,questions,step,due,view,boss,POINTS,MAXP};
 })();
