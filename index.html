@@ -6,16 +6,16 @@
 <meta name="claude:search" content="Live multiplayer trivia night game for phones. One person runs a room and can play too, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the game works out who said it first, with a timeline of waveforms to check. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="look.css?v=11">
+<link rel="stylesheet" href="look.css?v=12">
 </head>
 <body>
 <div id="screen" hidden></div>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
-<script src="questions.js?v=11"></script>
-<script src="maker.js?v=11"></script>
-<script src="fun.js?v=11"></script>
-<script src="voice.js?v=11"></script>
-<script src="stats.js?v=11"></script>
+<script src="questions.js?v=12"></script>
+<script src="maker.js?v=12"></script>
+<script src="fun.js?v=12"></script>
+<script src="voice.js?v=12"></script>
+<script src="stats.js?v=12"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -44,11 +44,20 @@ const CATS=()=>{const c=store('localStorage','tb-cats');return c&&typeof c==='ob
 const bank=c=>PACKS[c]||CATS()[c]||[];
 const shown=a=>String(a||'').split(';')[0].trim();
 // What this phone has already seen, oldest first. Picture questions share their wording, so the answer is part of the key.
-const qkey=(q,a,m)=>m?q+'|'+shown(a):q,seen=k=>{const l=store('localStorage','tb-used')||[];if(l.at(-1)!==k)store('localStorage','tb-used',[...l.filter(x=>x!==k),k].slice(-6000))};
-function draw_q(all){ // unseen questions first, taking turns between categories; then the ones seen longest ago
-  const at=new Map((store('localStorage','tb-used')||[]).map((k,i)=>[k,i])),k=q=>qkey(q[1],q[2],q[5]),by={},out=[];
-  for(const q of shuffle(all))if(!at.has(k(q)))(by[q[0]]??=[]).push(q);const c=shuffle(Object.values(by));for(let i=0;c.some(l=>i<l.length);i++)for(const l of c)if(l[i])out.push(l[i]);
-  return[...out,...all.filter(q=>at.has(k(q))).sort((a,b)=>at.get(k(a))-at.get(k(b)))]}
+const qkey=(q,a,m)=>m?q+'|'+shown(a):q;let used_=[];const history_=()=>store('localStorage','tb-used')||used_; // also kept in memory, for private tabs that can't save
+const seen=k=>{const l=history_();if(l.at(-1)!==k){used_=[...l.filter(x=>x!==k),k].slice(-6000);store('localStorage','tb-used',used_)}};
+// One bit per ready-made question, so phones can tell the room what they have already played in about 300 characters
+const BANK=new Map();for(const c in PACKS)for(const q of PACKS[c])BANK.set(qkey(q[0],q[1],q[4]),[BANK.size,q[1]]);
+const myBits=()=>{const b=new Uint8Array(Math.ceil(BANK.size/8));for(const k of history_()){const i=BANK.get(k)?.[0];if(i!==undefined)b[i>>3]|=1<<(i&7)}return BANK.size+':'+btoa(String.fromCharCode(...b))};
+const roomSeen=list=>{const got=new Set(),keys=[...BANK.keys()];for(const x of list){const[n,b]=String(x||'').split(':');if(+n!==BANK.size||!b)continue;try{const s=atob(b);for(let i=0;i<keys.length;i++)if(s.charCodeAt(i>>3)>>(i&7)&1)got.add(keys[i])}catch{}}return got};
+const same=a=>shown(a).toLowerCase().replace(/^the /,'');
+function apart(l,recent){ // keep questions with the same answer at least 40 apart
+  const out=[],late=[],near=[...recent],put=q=>{out.push(q);near.push(same(q[2]));if(near.length>40)near.shift()};
+  for(const q of l){for(let i=0;i<late.length;)if(near.includes(same(late[i][2])))i++;else put(late.splice(i,1)[0]);near.includes(same(q[2]))?late.push(q):put(q)}return out.concat(late)}
+function draw_q(all,others=new Set()){ // questions nobody here has seen, taking turns between categories; then the ones this phone saw longest ago
+  const h=history_(),at=new Map(h.map((k,i)=>[k,i])),k=q=>qkey(q[1],q[2],q[5]),old=q=>at.has(k(q))||others.has(k(q)),by={},out=[],recent=h.slice(-40).map(x=>same(BANK.get(x)?.[1])).filter(Boolean);
+  for(const q of shuffle(all))if(!old(q))(by[q[0]]??=[]).push(q);const c=shuffle(Object.values(by));for(let i=0;c.some(l=>i<l.length);i++)for(const l of c)if(l[i])out.push(l[i]);
+  return[...apart(out,recent),...apart(all.filter(old).sort((a,b)=>(at.get(k(a))??-1)-(at.get(k(b))??-1)),[])]}
 const rnd=(n,a)=>Array.from({length:n},()=>a[Math.random()*a.length|0]).join('');
 const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -96,11 +105,11 @@ async function whoAmI(code,tv){ // a second tab gets its own ID, so two people c
 }
 const LAST=()=>{const l=store('localStorage','tb-last');return l&&Date.now()-l.at<12*36e5?l:null}; // the room this phone was last in
 const joinGame=(code,name,tv=false)=>enter({code,name,tv,av:store('localStorage','tb-av')??-1});
-async function enter({code='',name,tv,av,create,files=[]}){
-  const id=await whoAmI(code,tv),mine=me={id,tok:token(id),code,name,av,tv:tv?1:0,mic:0};net?.close();S=null;awake();unlock();note='';lastK='';
+async function enter({pool=null,code='',name,tv,av,create,files=[]}){
+  const id=await whoAmI(code,tv),mine=me={id,tok:token(id),code,name,av,tv:tv?1:0,mic:0,pool};net?.close();S=null;awake();unlock();note='';lastK='';
   app.innerHTML=`${top_(code?'Room '+esc(code):'New game',esc(name))}<div class="stage">${code?tiles(code):''}<h2>${code?'Finding the room':'Opening the room'}</h2>${dots}<p id="hint"></p><button id="leave">Cancel</button></div>`;mood('rays');$('#leave').onclick=()=>home();
   setTimeout(()=>{if(me===mine&&!S&&$('#hint'))$('#hint').textContent='Still trying. Check that this phone is online.'},6000);
-  net=connect(()=>({id:me.id,tok:me.tok,name:me.name,av:me.av,tv:me.tv,...(me.code?{code:me.code}:{create})}),{
+  if(!tv)me.sb=myBits();net=connect(()=>({id:me.id,sb:me.sb,tok:me.tok,name:me.name,av:me.av,tv:me.tv,...(me.code?{code:me.code}:{create})}),{
     code(c){if(me!==mine)return;const first=!me.code||!me.in;me.code=c;me.in=1;store('sessionStorage','tb',{code:c,name:me.name,tv,id:me.id});if(!tv)store('localStorage','tb-last',{code:c,name:me.name,at:Date.now(),own:create?1:LAST()?.code===c?LAST().own:0});if(first&&files.length)upload(files);if(me.mic)net.send({mic:me.mic})},
     state(s){if(me===mine)onState(s)},up(ok){if(me===mine&&(S||!ok&&me.in))say(ok?'':'Reconnecting. Your points are safe.')},
     calm:()=>S&&['lobby','judge','reveal','end'].includes(S.ph),
@@ -170,7 +179,7 @@ function setup(){
   editing=true;mood('');scrollTo(0,0);
   const o={play:'yes',src:'packs',packs:Object.keys(PACKS),n:10,cost:false,hold:false,own:'',how:'talk',secs:10,lv:[1,2,3],each:false,per:{},cd:true,zoom:false,dbl:true,...store('localStorage','tb-setup')};
   {const known=o.known||['General','Australia','Christmas','Food and drink','Science and tech','Flags','Mystery maps','Landmarks','Animals'];o.packs=[...new Set([...o.packs,...Object.keys(PACKS).filter(c=>!known.includes(c))])].filter(c=>bank(c).length);o.known=Object.keys(PACKS)}
-  const old=new Set(store('localStorage','tb-used')||[]);
+  const old=new Set(history_());
   let more=false,name=S?.pl.find(p=>p[0]===me?.id)?.[1]||store('localStorage','tb-name')||'',face=store('localStorage','tb-av');if(!Number.isInteger(face)||!Fun.AV[face])face=Math.random()*Fun.AV.length|0;const levels=c=>o.each&&o.per[c]?o.per[c]:o.lv,fits=()=>o.packs.flatMap(c=>bank(c).filter(q=>levels(c).includes(q[2])).map(q=>[c,...q]));
   const pr=(k,v,l)=>`<button type="button" data-k="${k}" data-v="${esc(v)}" aria-pressed="${k==='packs'?o.packs.includes(v):String(o[k])===String(v)}">${l}</button>`;
   const talk=()=>CANTALK&&o.how==='talk';
@@ -182,7 +191,7 @@ function setup(){
   <div class="card"><b>Questions</b><div class="row wrap">${pr('src','packs','Ready-made')}${pr('src','own','My own')}${pr('src','none','Buzzers only')}</div>
   ${o.src==='packs'?`<b>Categories</b><div class="row wrap">${[...Object.keys(PACKS),...Object.keys(CATS())].map(p=>pr('packs',p,esc(p))).join('')}</div><div class="row"><button type="button" id="all">${o.packs.length?'Clear all':'Pick all'}</button><button type="button" id="new">Make a new category</button></div>
   <b>Difficulty</b>${o.each?o.packs.map(c=>`<div class="per" role="group" aria-label="${esc(c)}"><b class="sm">${esc(c)}</b><span class="lv">${[1,2,3].map(d=>`<button type="button" data-per="${esc(c)}" data-d="${d}" aria-pressed="${levels(c).includes(d)}">${LV[d]}</button>`).join('')}</span></div>`).join(''):`<div class="row wrap">${[1,2,3].map(d=>`<button type="button" data-lv="${d}" aria-pressed="${o.lv.includes(d)}">${LV[d]}</button>`).join('')}</div>`}
-  <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length.toLocaleString()} questions match, ${fits().filter(q=>!old.has(qkey(q[1],q[2],q[5]))).length.toLocaleString()} you haven't seen${fits().length<o.n?', so the game will be '+fits().length+' long':''}.</p>`
+  <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length.toLocaleString()} questions match, ${fits().filter(q=>!old.has(qkey(q[1],q[2],q[5]))).length.toLocaleString()} you haven't seen${fits().length<o.n?', so the game will be '+fits().length+' long':''}.${(n=>n<o.n&&n<fits().length?' That is fewer than you need, so some will be repeats. Add a category or difficulty to avoid that.':'')(fits().filter(q=>!old.has(qkey(q[1],q[2],q[5]))).length)}</p>`
   :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label><p class="sm">Accept more than one answer with a semicolon: Steven Spielberg; Spielberg${o.play==='yes'?'. You sit out questions you wrote yourself.':''}</p>`
   :`<p>You ask the questions out loud. ${talk()?'You pick the winner from the recordings, because the game has no answer to listen for.':'Phones show only the buzzer and the scores.'}</p>`}</div>
   <details class="card" id="more" ${more?'open':''}><summary>More options</summary><label class="check"><input type="checkbox" id="cd" ${o.cd?'checked':''}>3-2-1 countdown before each question</label>
@@ -210,9 +219,9 @@ function setup(){
     if(o.src==='own'){qs=o.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|');return['',(i<0?l:l.slice(0,i)).trim().slice(0,240),(i<0?'':l.slice(i+1)).trim().slice(0,120)]});if(!qs.length)return say('Add at least one question.')}
     // [category, question, answer, difficulty, picture or video, written by the person running it]
     const files=[],pack=q=>{let m=q[5]||0;if(m&&m.b){const f=rnd(20,AZ);files.push([m.b,f]);m={f}}return[q[0],q[1],q[2],q[3]||0,m,o.src==='own'||!PACKS[q[0]]&&!q[4]?1:0]};
-    const g={qs:qs.map(pack),spare:spare.slice(0,40).map(pack),cd:o.cd,zoom:o.zoom,dbl:o.dbl,cost:o.cost,hold:o.hold,secs:o.secs,talk:!!talk(),play,name,av:face};
+    const pool=o.src==='packs'?[qs.length,[...qs,...spare.slice(0,200)]]:null,g={qs:qs.map(pack),spare:spare.slice(0,200).map(pack),cd:o.cd,zoom:o.zoom,dbl:o.dbl,cost:o.cost,hold:o.hold,secs:o.secs,talk:!!talk(),play,name,av:face};
     if(play){store('localStorage','tb-name',name);store('localStorage','tb-av',face)}
-    editing=false;edit=false;if(S){me.name=play?name:'Host';me.av=face;act('again','',{g});upload(files);draw_()}else enter({create:g,name:play?name:'Host',av:face,files})}};
+    editing=false;edit=false;if(S){me.name=play?name:'Host';me.av=face;me.pool=pool;act('again','',{g});upload(files);draw_()}else enter({pool,create:g,name:play?name:'Host',av:face,files})}};
   draw();
 }
 /* ---------- host: make a category ---------- */
@@ -276,7 +285,8 @@ function screenOff(){const e=$('#screen');if(!e)return;const v=e.querySelector('
 /* ---------- running the game ---------- */
 let sure='',sureT=0;const twice=k=>{if(sure===k){sure='';clearTimeout(sureT);return true}sure=k;clearTimeout(sureT);sureT=setTimeout(()=>{sure='';if(S&&!editing)draw_()},4000);draw_()};
 const act=(a,i,x={})=>net?.send({act:a,...(i?{i}:{}),...(['up','down','kick','crown','close','again','undo'].includes(a)?{}:{r:S.r,ph:S.ph}),...x});
-const mine_={edit(){edit=!edit;draw_()},play(id){playing===id?hush():play(id)},zoom(){wide=!wide;hush();draw_()},again(){setup()},challenge(){net.send({challenge:1})},
+const mine_={start(){ // swap out anything somebody in the room has already played, on this phone or theirs
+    if(!me.pool||!S.sb)return act('start');const[n,all]=me.pool,l=draw_q(all,roomSeen(S.sb)).map(q=>all.indexOf(q));act('start','',{ord:[...shuffle(l.slice(0,n)),...l.slice(n)]})},edit(){edit=!edit;draw_()},play(id){playing===id?hush():play(id)},zoom(){wide=!wide;hush();draw_()},again(){setup()},challenge(){net.send({challenge:1})},
   close(){if(twice('close')){act('close')}},crown(i){if(twice('crown'+i)){edit=false;act('crown',i)}},right(){act('right',S.cur)},wrong(){act('wrong',S.cur)}};
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!S||!me)return;const{a,i}=b.dataset;if(Date.now()<calm&&!['play','zoom','edit','up','down','kick','crown'].includes(a))return;unlock();mine_[a]?mine_[a](i):act(a,i)});
 
@@ -347,7 +357,7 @@ function hostDraw(){ // runs the game without playing, so this phone may see the
   const big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`,scores=s.pl.length?board(s.pl,me.id,edit):'<p>No players yet. They can still join with the room code.</p>';
   if(s.ph==='lobby')h+=invite()+(edit?board(s.pl,me.id,true):s.pl.length?crowd(s.pl):'<p style="text-align:center"><b>Waiting for the first player</b></p>')+'<p class="sm" style="text-align:center">Got a TV or laptop? Open the same page on it, enter the code and choose “Use this as the big screen”.</p>';
   else if(s.ph==='ready')h+=getReady(s);
-  else if(s.ph==='end'){const m=Math.max(...s.pl.map(p=>p[2])),w=s.pl.filter(p=>p[2]===m);h+=big('',!w.length?'Game over':w.length>1?"It's a tie!":esc(w[0][1])+' wins!')+podium(s.pl)+`<div class="late">${scores}</div>`+(s.log?.length?statsBig:'')}
+  else if(s.ph==='end'){const m=Math.max(...s.pl.map(p=>p[2])),w=s.pl.filter(p=>p[2]===m);h+=big('',!w.length?'Game over':w.length>1?"It's a tie!":esc(w[0][1])+' wins!')+podium(s.pl)+`<div class="late">${scores}</div>`+(s.log?.length?Stats.recap(s)+statsBig:'')}
   else if(s.ph==='judge'){const wait=s.bz.filter(b=>b[0]!==s.cur&&!s.out.includes(b[0]));
     h+=big(pic(s.cur),esc(P_(s.cur)?.[1]),`<p>${wait.length?who(wait[0][0])+' is next if they miss.':'Is this right?'}</p>`)+`<div class="who" style="padding:0">${s.ans?`<p class="tag">The answer is</p><p class="ans">${esc(s.ans)}</p>`:'<p class="ans">Your call</p>'}</div>`+ask(true)+(s.bz.length>1?order(s):'')+(edit?scores:'')}
   else if(s.ph==='check'){const v=s.v||[],w=v[0],close=v[1]&&v[1].t-w.t<250;
@@ -400,7 +410,7 @@ function playDraw(){
   let h=top_(nm(p)||esc(me.name),(p?.[2]||0)+' points'+(s.n>0&&s.pl.length>1&&s.pl.some(x=>x[2])?', '+ord(place(s,p)):''));
   if(s.ph==='lobby')h+=s.adm===2?invite()+micCard()+(edit?board(s.pl,me.id,true):crowd(s.pl,me.id)):`<div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're in!</h1><p>${s.solo?'The host':boss} will start soon.</p></div>${micCard()}${crowd(s.pl,me.id)}`;
   else if(s.ph==='ready')h+=getReady(s);
-  else if(s.ph==='end'){const r=place(s,p);h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id,edit&&s.adm===2)}</div>`+(s.log?.length?statsBig:'')}
+  else if(s.ph==='end'){const r=place(s,p);h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id,edit&&s.adm===2)}</div>`+(s.log?.length?Stats.recap(s,me.id)+statsBig:'')}
   else{
     const ask=small=>`<div class="ask ${small?'small':''}">${meta(s,s.N?`${+s.n} of ${+s.N}`:'Question '+ +s.n)}<p class="q">${s.q?esc(s.q):s.solo?'Listen to the host':'Listen for the question'}</p>${s.vid&&!small&&!s.adm?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} ${s.solo?'the host':boss}'s phone.</p>`:''}${picture(s)}</div>`;
     if(s.ph==='reveal'){const w=P_(s.win),won=s.win===me.id;h+=`<div class="who">${w?`<i>${Fun.av(w[5])}</i>`:''}<h1>${won?'You got it!':w?esc(w[1])+' got it':'No one got it'}</h1>${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${won?`<span class="plus">+${pts(s)}</span>`:''}${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}</div>`;
@@ -425,7 +435,7 @@ function tvDraw(){ // a TV or laptop that shows the game but doesn't play
   mood('tv '+({lobby:'rays',ready:'hot rays',judge:'hot rays',end:'hot rays',reveal:s.win?'first rays':''}[s.ph]||''));
   const room=me.code,url=link(),big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`;let h=top_('Room '+esc(room),s.N&&s.n?`${+s.n} of ${+s.N}`:'');
   if(s.ph==='lobby')h+=`<div class="tvg half"><div class="card" style="justify-items:center"><h1>Scan to play</h1><div id="qr"></div>${tiles(room)}</div><div>${s.pl.length?crowd(s.pl):'<h2>Waiting for the first player</h2>'}</div></div>`;
-  else if(s.ph==='end')h+=big('','And the winner is')+podium(s.pl)+`<div class="late">${board(s.pl.length>3?[...s.pl].sort((a,b)=>b[2]-a[2]).slice(0,8):s.pl,'')}</div>`;
+  else if(s.ph==='end')h+=big('','And the winner is')+podium(s.pl)+`<div class="tvg half"><div>${s.log?.length?Stats.chart(s,''):''}</div><div>${board(s.pl.length>3?[...s.pl].sort((a,b)=>b[2]-a[2]).slice(0,8):s.pl,'')}</div></div>`;
   else if(s.ph==='ready')h+=getReady(s);
   else h+=`<div class="tvg"><div style="display:grid;gap:24px;align-content:start">${s.ph==='judge'?big(Fun.av(P(s.cur)?.[5]),esc(P(s.cur)?.[1])+'!',s.sh?`<p class="ans">${esc(s.a)}</p>`:''):s.ph==='reveal'?big(Fun.av(P(s.win)?.[5]),s.win?esc(P(s.win)?.[1])+' got it!':'No one got it',s.a?`<p class="ans">${esc(s.a)}</p>`:''):''}
     <div class="ask ${s.ph==='judge'||s.ph==='reveal'?'small':''}">${meta(s)}<p class="q">${s.q?esc(s.q):'Listen for the question'}</p>${picture(s)}</div>${s.ph==='open'&&s.m==='v'?'<div class="time"><i></i></div>':''}${s.ph==='open'?(s.im||s.vid?`<h1>${s.m==='v'?'Say it!':'Buzz in!'}</h1>`:`<div class="stage"><div class="house"><div class="demo">${s.m==='v'?'Say it!':'Buzz in!'}</div></div></div>`):s.ph==='check'?`<h1>Who was first?</h1>${dots}`:''}</div><div>${board(s.pl,'')}</div></div>`;

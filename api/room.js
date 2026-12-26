@@ -60,11 +60,11 @@ wss.on('connection',ws=>{
       if(h.create){let ok=null;for(let i=0;i<6&&!ok;i++){code=rnd(4,'BCDFGHJKLMNPQRSTVWXZ');const R=E.create(code,h.id,h.create),db=store.db();await db.set(key(code)+':q:'+R.gid,JSON.stringify(E.questions(h.create)),'EX',TTL);ok=await db.set(key(code),'1|'+JSON.stringify(R),'EX',TTL,'NX')}if(!ok)return send(ws,{err:'busy'})}
       if(!/^[A-Z]{4}$/.test(code))return send(ws,{err:'noroom'});
       room=await join(code);if(!room||room.R.S.bye)return send(ws,{err:'noroom'});
-      room.socks.add(ws);const no=await change(room,{k:'hi',id:h.id,tok:h.tok,name:h.name,av:h.av,tv:!!h.tv,conn:ws.conn});
+      room.socks.add(ws);const no=await change(room,{k:'hi',id:h.id,tok:h.tok,name:h.name,av:h.av,tv:!!h.tv,sb:h.sb,conn:ws.conn});
       if(no){room.socks.delete(ws);return send(ws,{err:no})}
       ws.id=h.id;ws.room=room;send(ws,{code});show(room);return}
     if(!room||!ws.id)return;let a=null;
-    if(d.act){a={k:'act',a:String(d.act),i:typeof d.i==='string'?d.i:undefined,r:d.r,ph:d.ph,id:ws.id};
+    if(d.act){a={k:'act',a:String(d.act),i:typeof d.i==='string'?d.i:undefined,r:d.r,ph:d.ph,ord:d.ord,id:ws.id};
       if(a.a==='again'){if(ws.id!==room.R.owner)return;const g=d.g||{},gid=room.R.gid+1;await store.db().set(key(room.code)+':q:'+gid,JSON.stringify(E.questions(g)),'EX',TTL);a.g={...g,qs:(g.qs||[]).map(()=>0),spare:(g.spare||[]).map(()=>0)};a.g.qs.length=Math.min(60,a.g.qs.length)}}
     else if(d.buzz)a={k:'buzz',r:d.buzz.r,t:d.buzz.t,id:ws.id};else if('mic'in d)a={k:'mic',v:d.mic,id:ws.id};else if(d.have)a={k:'have',im:String(d.have),id:ws.id};
     else if(d.sound)a={k:'sound',r:d.sound.r,c:d.sound.c,id:ws.id};else if(d.heard)a={k:'heard',r:d.heard.r,hits:d.heard.hits,text:d.heard.text,fail:d.heard.fail,id:ws.id};else if(d.challenge)a={k:'challenge',id:ws.id};

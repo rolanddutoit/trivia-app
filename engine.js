@@ -12,7 +12,7 @@ function media(m){ // only the shapes we know, so nothing odd reaches other phon
   if(/^pics\/\w+\.svg$/.test(m.u))return{u:m.u};if(typeof m.w==='string'&&m.w)return{w:m.w.slice(0,150)};if(/^[a-z0-9]{20}$/.test(m.f))return{f:m.f};
   if(/^[\w-]{11}$/.test(m.y))return{y:m.y,s:int(m.s,0,1e6,0)};if(/^m[a-z0-9]{4,12}$/.test(m.v))return{v:m.v,k:m.k==='audio'?'audio':'video'};return 0}
 const clean=l=>(Array.isArray(l)?l:[]).filter(Array.isArray).map(q=>[str(q[0],40),str(q[1],240),str(q[2],300),int(q[3],1,3,0),media(q[4]),q[5]?1:0]);
-function questions(g){const qs=clean(g.qs).slice(0,60),spare=clean(g.spare).slice(0,40);return qs.concat(spare)}
+function questions(g){const qs=clean(g.qs).slice(0,60),spare=clean(g.spare).slice(0,200);return qs.concat(spare)}
 function fresh(R,g){ // a new game in a new or existing room
   const n=Math.min(60,Array.isArray(g.qs)?g.qs.length:0),all=questions(g).length;
   R.o={cd:!!g.cd,zoom:!!g.zoom,dbl:!!g.dbl,hold:!!g.hold,cost:!!g.cost,secs:int(g.secs,5,30,10)};
@@ -54,7 +54,7 @@ const{unpack}=Voice;
 /* ---------- what the person running the game can do ---------- */
 const OWNER=['up','down','kick','crown','close','again','end','undo'];
 const acts={
-  start(R,qs,now){if(R.S.ph==='lobby')next(R,qs,now)},next(R,qs,now){if(R.S.ph==='reveal')next(R,qs,now)},
+  start(R,qs,now,i,a){if(R.S.ph!=='lobby')return;const n=R.S.N,o=a?.ord,all=n+R.spare.length;if(Array.isArray(o)&&o.length===all&&new Set(o).size===all&&o.every(x=>Number.isInteger(x)&&x>=0&&x<all)){R.ord=o.slice(0,n);R.spare=o.slice(n)}next(R,qs,now)},next(R,qs,now){if(R.S.ph==='reveal')next(R,qs,now)},
   open(R,qs,now){if(R.S.ph==='read')open(R,now)},stop,
   skip(R,qs,now){if(['ready','read','open','judge','check'].includes(R.S.ph))skip(R,qs,now)},
   reveal(R,qs){if(['read','open','judge','check'].includes(R.S.ph)){keep(R);reveal(R,qs)}},
@@ -86,7 +86,7 @@ function step(R,qs,a,now){
     const T=R.S,uniq=()=>{let n=raw,i=2;while(T.pl.some(x=>x!==me&&x[1].toLowerCase()===n.toLowerCase()))n=raw.slice(0,13)+' '+i++;return n},av=int(a.av,0,15,-1);
     if(me){if(R.raw[id]&&R.raw[id]!==raw)me[1]=uniq();if(av>=0)me[5]=av;me[3]=1}
     else if(!solo){if(T.pl.length>=MAXP)return'full';T.pl.push([id,uniq(),0,1,0,av])}
-    R.raw[id]=raw;R.tok[id]=a.tok;R.conn[id]=a.conn;delete R.off[id];return}
+    if(typeof a.sb==='string'&&/^\d{1,5}:[A-Za-z0-9+/=]{1,1500}$/.test(a.sb))(R.sb??={})[id]=a.sb;R.raw[id]=raw;R.tok[id]=a.tok;R.conn[id]=a.conn;delete R.off[id];return}
   if(a.k==='left'){if(R.conn[id]!==a.conn)return;delete R.conn[id];R.off[id]=now;const p=P(R,id);if(p){p[3]=0;if(S.due&&S.due.length){S.due=S.due.filter(x=>x!==id);settle(R,qs)}}return}
   if(a.k==='tick'){const d=due(R);if(!d||now<d)return;
     if(R.wait==='media')return skip(R,qs,now);if(R.wait==='have')return count(R,qs,now);if(R.wait==='cd')return ask(R,qs,now);if(R.wait==='listen')return stop(R,qs,now);if(R.wait==='sounds')return settle(R,qs,true);if(R.wait==='grace')return resolve(R);return}
@@ -94,7 +94,7 @@ function step(R,qs,a,now){
   if(a.k==='act'){const b=boss(R);if(id!==b||OWNER.includes(a.a)&&id!==R.owner)return'not allowed';if(a.r!==undefined&&a.r!==S.r||a.ph!==undefined&&a.ph!==S.ph)return; // meant for a screen that has gone
     if(a.a==='again'){R.solo=!a.g.play;fresh(R,a.g);const me=P(R,id);if(R.solo)R.S.pl=R.S.pl.filter(p=>p[0]!==id);else if(!me)R.S.pl.push([id,str(a.g.name,16)||'Host',0,1,0,int(a.g.av,0,15,-1)]);return}
     if(['right','wrong'].includes(a.a)&&!S.sh&&Q(R,qs)[2]&&!(R.solo&&id===R.owner)&&S.sit!==id)return'show the answer first';
-    if(Object.hasOwn(acts,a.a))acts[a.a](R,qs,now,a.i);return}
+    if(Object.hasOwn(acts,a.a))acts[a.a](R,qs,now,a.i,a);return}
   const me=P(R,id);if(!me)return;
   if(a.k==='mic'){me[4]=int(a.v,0,3,0);return}
   if(a.k==='have'){if(R.wait!=='have'||!S.im||a.im!==S.im.id)return;R.has[id]=1;if(S.pl.every(p=>!p[3]||R.has[p[0]]))count(R,qs,now);return}
@@ -116,6 +116,7 @@ function view(R,qs,id){
   S.adm=adm;S.own=R.owner;S.solo=R.solo?1:0;S.undo=adm===2?R.undo.length:0;if(adm===1)S.away=1;
   if(S.n>0&&S.ph!=='lobby'&&S.ph!=='end'){S.hasA=q[2]?1:0;if(full&&(R.solo||S.sit===id))S.ans=shown(q[2])}
   if(S.snd&&!(S.ch||adm&&(S.pick||R.solo)&&S.ph!=='check'||adm&&S.pick))delete S.snd; // recordings' outlines only go where they are shown
+  if(full&&S.ph==='lobby'&&R.sb)S.sb=Object.values(R.sb);
   if(S.vid&&!adm)S.vid={k:S.vid.k};if(S.ph!=='check')delete S.g;if(!['lobby','reveal','end'].includes(S.ph))delete S.log;return S;
 }
 return{create,fresh,questions,step,due,view,boss,POINTS,MAXP};
