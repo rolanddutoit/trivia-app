@@ -6,16 +6,16 @@
 <meta name="claude:search" content="Live multiplayer trivia night game for phones. One person runs a room and can play too, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the game works out who said it first, with a timeline of waveforms to check. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="look.css?v=10">
+<link rel="stylesheet" href="look.css?v=11">
 </head>
 <body>
 <div id="screen" hidden></div>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
-<script src="questions.js?v=10"></script>
-<script src="maker.js?v=10"></script>
-<script src="fun.js?v=10"></script>
-<script src="voice.js?v=10"></script>
-<script src="stats.js?v=10"></script>
+<script src="questions.js?v=11"></script>
+<script src="maker.js?v=11"></script>
+<script src="fun.js?v=11"></script>
+<script src="voice.js?v=11"></script>
+<script src="stats.js?v=11"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -43,6 +43,12 @@ const LV=['','Easy','Medium','Hard'];
 const CATS=()=>{const c=store('localStorage','tb-cats');return c&&typeof c==='object'?c:{}}; // the host's own researched categories: {name:[[question,answer,difficulty,source]]}
 const bank=c=>PACKS[c]||CATS()[c]||[];
 const shown=a=>String(a||'').split(';')[0].trim();
+// What this phone has already seen, oldest first. Picture questions share their wording, so the answer is part of the key.
+const qkey=(q,a,m)=>m?q+'|'+shown(a):q,seen=k=>{const l=store('localStorage','tb-used')||[];if(l.at(-1)!==k)store('localStorage','tb-used',[...l.filter(x=>x!==k),k].slice(-6000))};
+function draw_q(all){ // unseen questions first, taking turns between categories; then the ones seen longest ago
+  const at=new Map((store('localStorage','tb-used')||[]).map((k,i)=>[k,i])),k=q=>qkey(q[1],q[2],q[5]),by={},out=[];
+  for(const q of shuffle(all))if(!at.has(k(q)))(by[q[0]]??=[]).push(q);const c=shuffle(Object.values(by));for(let i=0;c.some(l=>i<l.length);i++)for(const l of c)if(l[i])out.push(l[i]);
+  return[...out,...all.filter(q=>at.has(k(q))).sort((a,b)=>at.get(k(a))-at.get(k(b)))]}
 const rnd=(n,a)=>Array.from({length:n},()=>a[Math.random()*a.length|0]).join('');
 const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -116,7 +122,7 @@ function onState(s){
   if(!me.tv&&s.m==='v'&&s.ph==='check'&&s.due?.includes(me.id)&&sentFor!==s.r){sentFor=s.r;record(s)}
   if((s.pick||s.ch)&&clip?.r===s.r&&!clip.up){clip.up=1;fetch(`/api/clip?k=${clip.f}&room=${me.code}`,{method:'POST',body:Voice.squeeze(clip.pcm)}).catch(()=>{clip.up=0})}
   if(s.snd&&['check','reveal'].includes(s.ph))gather(s);
-  if(s.adm===2&&s.q&&was?.q!==s.q)store('localStorage','tb-used',[...(store('localStorage','tb-used')||[]).filter(x=>x!==s.q),s.q].slice(-400));
+  if(s.q&&s.a&&s.ph==='reveal'&&was?.ph!=='reveal')seen(qkey(s.q,s.a,s.im||s.vid));else if(s.adm===2&&s.q&&was?.q!==s.q&&!s.im&&!s.vid)seen(s.q);
   const loud=s.adm||me.tv;
   if(was){
     if(moved&&s.ph==='judge'&&loud||s.ph==='judge'&&loud&&was.cur!==s.cur&&s.cur){Fun.sfx.buzz(P_(s.cur)?.[5]);navigator.vibrate?.(120)}
@@ -163,7 +169,8 @@ const unlock=()=>{try{Fun.wake();if(!snd.ok){snd.ok=1;snd.src=URL.createObjectUR
 function setup(){
   editing=true;mood('');scrollTo(0,0);
   const o={play:'yes',src:'packs',packs:Object.keys(PACKS),n:10,cost:false,hold:false,own:'',how:'talk',secs:10,lv:[1,2,3],each:false,per:{},cd:true,zoom:false,dbl:true,...store('localStorage','tb-setup')};
-  o.packs=o.packs.filter(c=>bank(c).length);
+  {const known=o.known||['General','Australia','Christmas','Food and drink','Science and tech','Flags','Mystery maps','Landmarks','Animals'];o.packs=[...new Set([...o.packs,...Object.keys(PACKS).filter(c=>!known.includes(c))])].filter(c=>bank(c).length);o.known=Object.keys(PACKS)}
+  const old=new Set(store('localStorage','tb-used')||[]);
   let more=false,name=S?.pl.find(p=>p[0]===me?.id)?.[1]||store('localStorage','tb-name')||'',face=store('localStorage','tb-av');if(!Number.isInteger(face)||!Fun.AV[face])face=Math.random()*Fun.AV.length|0;const levels=c=>o.each&&o.per[c]?o.per[c]:o.lv,fits=()=>o.packs.flatMap(c=>bank(c).filter(q=>levels(c).includes(q[2])).map(q=>[c,...q]));
   const pr=(k,v,l)=>`<button type="button" data-k="${k}" data-v="${esc(v)}" aria-pressed="${k==='packs'?o.packs.includes(v):String(o[k])===String(v)}">${l}</button>`;
   const talk=()=>CANTALK&&o.how==='talk';
@@ -175,7 +182,7 @@ function setup(){
   <div class="card"><b>Questions</b><div class="row wrap">${pr('src','packs','Ready-made')}${pr('src','own','My own')}${pr('src','none','Buzzers only')}</div>
   ${o.src==='packs'?`<b>Categories</b><div class="row wrap">${[...Object.keys(PACKS),...Object.keys(CATS())].map(p=>pr('packs',p,esc(p))).join('')}</div><div class="row"><button type="button" id="all">${o.packs.length?'Clear all':'Pick all'}</button><button type="button" id="new">Make a new category</button></div>
   <b>Difficulty</b>${o.each?o.packs.map(c=>`<div class="per" role="group" aria-label="${esc(c)}"><b class="sm">${esc(c)}</b><span class="lv">${[1,2,3].map(d=>`<button type="button" data-per="${esc(c)}" data-d="${d}" aria-pressed="${levels(c).includes(d)}">${LV[d]}</button>`).join('')}</span></div>`).join(''):`<div class="row wrap">${[1,2,3].map(d=>`<button type="button" data-lv="${d}" aria-pressed="${o.lv.includes(d)}">${LV[d]}</button>`).join('')}</div>`}
-  <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length} questions match${fits().length<o.n?', so the game will be '+fits().length+' long':''}.</p>`
+  <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length.toLocaleString()} questions match, ${fits().filter(q=>!old.has(qkey(q[1],q[2],q[5]))).length.toLocaleString()} you haven't seen${fits().length<o.n?', so the game will be '+fits().length+' long':''}.</p>`
   :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label><p class="sm">Accept more than one answer with a semicolon: Steven Spielberg; Spielberg${o.play==='yes'?'. You sit out questions you wrote yourself.':''}</p>`
   :`<p>You ask the questions out loud. ${talk()?'You pick the winner from the recordings, because the game has no answer to listen for.':'Phones show only the buzzer and the scores.'}</p>`}</div>
   <details class="card" id="more" ${more?'open':''}><summary>More options</summary><label class="check"><input type="checkbox" id="cd" ${o.cd?'checked':''}>3-2-1 countdown before each question</label>
@@ -199,7 +206,7 @@ function setup(){
   if($('#own'))$('#own').oninput=e=>{o.own=e.target.value;save()};
   $('#back').onclick=()=>{editing=false;S?draw_():home()};
   $('#go').onclick=()=>{unlock();let qs=[],spare=[];const play=o.play==='yes';name=name.trim();if(play&&!name){say('Enter your name, since you are playing.');$('#myname').focus();return}
-    if(o.src==='packs'){if(!o.packs.length)return say('Pick at least one category.');const used=new Set(store('localStorage','tb-used')||[]),all=shuffle(fits()).sort((a,b)=>used.has(a[1])-used.has(b[1]));if(!all.length)return say('No questions match. Pick more categories or difficulties.');qs=shuffle(all.slice(0,o.n));spare=all.slice(o.n)}
+    if(o.src==='packs'){if(!o.packs.length)return say('Pick at least one category.');const all=draw_q(fits());if(!all.length)return say('No questions match. Pick more categories or difficulties.');qs=shuffle(all.slice(0,o.n));spare=all.slice(o.n)}
     if(o.src==='own'){qs=o.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|');return['',(i<0?l:l.slice(0,i)).trim().slice(0,240),(i<0?'':l.slice(i+1)).trim().slice(0,120)]});if(!qs.length)return say('Add at least one question.')}
     // [category, question, answer, difficulty, picture or video, written by the person running it]
     const files=[],pack=q=>{let m=q[5]||0;if(m&&m.b){const f=rnd(20,AZ);files.push([m.b,f]);m={f}}return[q[0],q[1],q[2],q[3]||0,m,o.src==='own'||!PACKS[q[0]]&&!q[4]?1:0]};
