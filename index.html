@@ -6,16 +6,16 @@
 <meta name="claude:search" content="Live multiplayer trivia night game for phones. One person hosts a room, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the host sees who said it first on a timeline of waveforms with playback. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="look.css?v=10">
+<link rel="stylesheet" href="look.css?v=11">
 </head>
 <body>
 <div id="screen" hidden></div>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
-<script src="questions.js?v=10"></script>
-<script src="maker.js?v=10"></script>
-<script src="fun.js?v=10"></script>
-<script src="voice.js?v=10"></script>
-<script src="stats.js?v=10"></script>
+<script src="questions.js?v=11"></script>
+<script src="maker.js?v=11"></script>
+<script src="fun.js?v=11"></script>
+<script src="voice.js?v=11"></script>
+<script src="stats.js?v=11"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -43,6 +43,12 @@ const LV=['','Easy','Medium','Hard'];
 const CATS=()=>{const c=store('localStorage','tb-cats');return c&&typeof c==='object'?c:{}}; // the host's own researched categories: {name:[[question,answer,difficulty,source]]}
 const bank=c=>PACKS[c]||CATS()[c]||[];
 const shown=a=>String(a||'').split(';')[0].trim();
+// What this phone has already seen, oldest first. Picture questions share their wording, so the answer is part of the key.
+const qkey=(q,a,m)=>m?q+'|'+shown(a):q,seen=k=>{const l=store('localStorage','tb-used')||[];if(l.at(-1)!==k)store('localStorage','tb-used',[...l.filter(x=>x!==k),k].slice(-6000))};
+function draw_q(all){ // unseen questions first, taking turns between categories; then the ones seen longest ago
+  const at=new Map((store('localStorage','tb-used')||[]).map((k,i)=>[k,i])),k=q=>qkey(q[1],q[2],q[5]),by={},out=[];
+  for(const q of shuffle(all))if(!at.has(k(q)))(by[q[0]]??=[]).push(q);const c=shuffle(Object.values(by));for(let i=0;c.some(l=>i<l.length);i++)for(const l of c)if(l[i])out.push(l[i]);
+  return[...out,...all.filter(q=>at.has(k(q))).sort((a,b)=>at.get(k(a))-at.get(k(b)))]}
 const rnd=(n,a)=>Array.from({length:n},()=>a[Math.random()*a.length|0]).join('');
 const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -134,7 +140,8 @@ const unlock=()=>{try{Fun.wake()}catch{}};
 function setup(){
   editing=true;mood('');scrollTo(0,0);
   const o={src:'packs',packs:Object.keys(PACKS).filter(p=>!PICS.includes(p)||!HOSTED),n:10,cost:false,hold:false,own:'',how:'talk',secs:10,lv:[1,2,3],each:false,per:{},cd:true,zoom:false,dbl:true,...store('localStorage','tb-setup')};
-  o.packs=o.packs.filter(c=>bank(c).length);
+  {const known=o.known||['General','Australia','Christmas','Food and drink','Science and tech','Flags','Mystery maps','Landmarks','Animals'];o.packs=[...new Set([...o.packs,...Object.keys(PACKS).filter(c=>!known.includes(c))])].filter(c=>bank(c).length);o.known=Object.keys(PACKS)}
+  const old=new Set(store('localStorage','tb-used')||[]);
   let more=false;const levels=c=>o.each&&o.per[c]?o.per[c]:o.lv,fits=()=>o.packs.flatMap(c=>bank(c).filter(q=>levels(c).includes(q[2])).map(q=>[c,...q]));
   const pr=(k,v,l)=>`<button type="button" data-k="${k}" data-v="${esc(v)}" aria-pressed="${k==='packs'?o.packs.includes(v):String(o[k])===String(v)}">${l}</button>`;
   const talk=()=>CANTALK&&o.how==='talk';
@@ -144,7 +151,7 @@ function setup(){
   <div class="card"><b>Questions</b><div class="row wrap">${pr('src','packs','Ready-made')}${pr('src','own','My own')}${pr('src','none','Buzzers only')}</div>
   ${o.src==='packs'?`<b>Categories</b><div class="row wrap">${[...Object.keys(PACKS),...Object.keys(CATS())].map(p=>pr('packs',p,esc(p))).join('')}</div><div class="row"><button type="button" id="all">${o.packs.length?'Clear all':'Pick all'}</button><button type="button" id="new">Make a new category</button></div>
   <b>Difficulty</b>${o.each?o.packs.map(c=>`<div class="per" role="group" aria-label="${esc(c)}"><b class="sm">${esc(c)}</b><span class="lv">${[1,2,3].map(d=>`<button type="button" data-per="${esc(c)}" data-d="${d}" aria-pressed="${levels(c).includes(d)}">${LV[d]}</button>`).join('')}</span></div>`).join(''):`<div class="row wrap">${[1,2,3].map(d=>`<button type="button" data-lv="${d}" aria-pressed="${o.lv.includes(d)}">${LV[d]}</button>`).join('')}</div>`}
-  <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length} questions match${fits().length<o.n?', so the game will be '+fits().length+' long':''}.</p>`
+  <label class="check"><input type="checkbox" id="each" ${o.each?'checked':''}>Set difficulty for each category</label><b>How many</b><div class="row wrap">${[5,10,20,30].map(n=>pr('n',n,n)).join('')}</div><p class="sm">${fits().length.toLocaleString()} questions match, ${fits().filter(q=>!old.has(qkey(q[1],q[2],q[5]))).length.toLocaleString()} you haven't seen${fits().length<o.n?', so the game will be '+fits().length+' long':''}.</p>`
   :o.src==='own'?`<label>One per line, with a bar before the answer<textarea id="own" rows="7" placeholder="What is the capital of Peru? | Lima">${esc(o.own)}</textarea></label><p class="sm">Accept more than one answer with a semicolon: Steven Spielberg; Spielberg</p>`
   :`<p>You ask the questions out loud. ${talk()?'Recordings still line up on the timeline, but you pick the winner, because the game has no answer to listen for.':'Phones show only the buzzer and the scores.'}</p>`}</div>
   <details class="card" id="more" ${more?'open':''}><summary>More options</summary><label class="check"><input type="checkbox" id="cd" ${o.cd?'checked':''}>3-2-1 countdown before each question</label>
@@ -166,7 +173,7 @@ function setup(){
   if($('#own'))$('#own').oninput=e=>{o.own=e.target.value;save()};
   $('#back').onclick=()=>{editing=false;G?hostDraw():home()};
   $('#go').onclick=()=>{unlock();let qs=[],spare=[];
-    if(o.src==='packs'){if(!o.packs.length)return say('Pick at least one category.');const used=new Set(store('localStorage','tb-used')||[]),all=shuffle(fits()).sort((a,b)=>used.has(a[1])-used.has(b[1]));if(!all.length)return say('No questions match. Pick more categories or difficulties.');qs=shuffle(all.slice(0,o.n));spare=all.slice(o.n)}
+    if(o.src==='packs'){if(!o.packs.length)return say('Pick at least one category.');const all=draw_q(fits());if(!all.length)return say('No questions match. Pick more categories or difficulties.');qs=shuffle(all.slice(0,o.n));spare=all.slice(o.n)}
     if(o.src==='own'){qs=o.own.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|');return['',(i<0?l:l.slice(0,i)).trim().slice(0,240),(i<0?'':l.slice(i+1)).trim().slice(0,120)]});if(!qs.length)return say('Add at least one question.')}
     editing=false;const g={spare,cd:o.cd,zoom:o.zoom,dbl:o.dbl,code:G?.code||rnd(4,'BCDFGHJKLMNPQRSTVWXZ'),qs,cost:o.cost,hold:o.hold,secs:o.secs,open:0,seq:(S?.r||0),S:{ph:'lobby',z:o.zoom,m:talk()?'v':'b',r:S?.r||0,n:0,N:qs.length,cat:'',q:'',a:'',pl:(S?.pl||[]).map(p=>[p[0],p[1],0,p[3],p[4],p[5]]),bz:[],cur:'',out:[],win:'',kick:S?.kick||[],pong:{}}};
     if(G){G=g;S=g.S;undo=[];push()}else hostGame(g)}};
@@ -292,7 +299,7 @@ function screenOff(){const e=$('#screen');if(!e)return;const v=e.querySelector('
 const act={
   start(){act.next()},
   next(){logged();S.gk??=Date.now();clearTimeout(graceT);graceT=0;undo=[];if(S.N&&S.n>=S.N)return act.end();
-    const q=G.qs[S.n]||['','',''];if(q[1]&&S.N)store('localStorage','tb-used',[...(store('localStorage','tb-used')||[]).filter(x=>x!==q[1]),q[1]].slice(-400));Object.assign(S,{n:S.n+1,r:S.r+1,cat:q[0],lv:q[3]||0,q:'',a:'',g:0,rk:0,bz:[],cur:'',out:[],win:'',im:0,vid:0,x2:!!(G.dbl&&S.N>1&&S.n+1===S.N),ph:'ready',cd:0});clearSound();screenOff();begin()},
+    const q=G.qs[S.n]||['','',''];if(q[1]&&S.N)seen(qkey(q[1],q[2],q[5]));Object.assign(S,{n:S.n+1,r:S.r+1,cat:q[0],lv:q[3]||0,q:'',a:'',g:0,rk:0,bz:[],cur:'',out:[],win:'',im:0,vid:0,x2:!!(G.dbl&&S.N>1&&S.n+1===S.N),ph:'ready',cd:0});clearSound();screenOff();begin()},
   open(){S.ph='open';S.o=G.open=Date.now();if(S.m==='v'){S.e=S.o+G.secs*1000;armStop();ding()}push()},
   stop(){clearTimeout(stopT);if(S.ph!=='open'||S.m!=='v')return;S.ph='check';S.c=Date.now();S.g=Voice.parts((G.qs[S.n-1]||[])[2]||'');
     due=new Set(S.pl.filter(p=>p[3]&&p[4]).map(p=>p[0]));clearTimeout(lateT);lateT=setTimeout(()=>{due.clear();if(S?.ph==='check'&&!editing)hostDraw()},30000);push()},
@@ -434,6 +441,7 @@ function onState(s){
   if(s.kick?.includes(me.id))return home('The host removed you from that room.');
   if(!me.tv&&s.m==='v'&&s.ph==='check'&&sentFor!==s.r){sentFor=s.r;record(s)}
   if(s.im&&me.have!==s.im.id&&asked!==s.im.id){asked=s.im.id;if(s.im.own&&!pix[s.im.id]){me.want=s.im.id;net?.push({...me})}else got(s.im.id,src(s.im))}
+  if(s.ph==='reveal'&&s.q&&s.a&&V?.ph!=='reveal')seen(qkey(s.q,s.a,s.im||s.vid));
   if(s.away!==V?.away&&(s.away||V))say(s.away?"The host's phone is paused. Hang on, your points are safe.":'');
   V=s;const k=JSON.stringify({...s,pong:0,log:0});if(k!==key){key=k;Stats.save(s,me.tv?'':me.id);playDraw()}
 }
