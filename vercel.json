@@ -1,16 +1,14 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "regions": [
     "syd1"
   ],
+  "fluid": true,
   "functions": {
     "api/room.js": {
-      "maxDuration": 300
-    },
-    "api/echo.mjs": {
-      "maxDuration": 60
+      "maxDuration": 300,
+      "supportsCancellation": true
     }
-  },
-  "fluid": true,
-  "$schema": "https://openapi.vercel.sh/vercel.json"
+  }
 }

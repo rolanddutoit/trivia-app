@@ -1,6 +1,6 @@
-/* Live rooms. Phones connect here over WebSocket. The room itself lives in Redis, so any copy of this function can
+/* Live rooms. Each phone holds one streamed reply open to hear about changes, and posts what it does. The room itself lives in Redis, so any copy of this function can
    serve any phone, and a room carries on when a phone, a connection or a whole copy goes away. */
-const http=require('http'),crypto=require('crypto'),{WebSocketServer}=require('ws'),store=require('../lib-store.js'),E=require('../engine.js');
+const crypto=require('crypto'),store=require('../lib-store.js'),E=require('../engine.js');
 const{PACKS}=require('../questions.js'),qkey=(q,a,m)=>m?q+'|'+String(a).split(';')[0].trim():q,BANK=new Map(Object.entries(PACKS).flatMap(([c,l])=>l.map(q=>[qkey(q[0],q[1],q[4]),c])));
 const TTL=12*3600,ME=crypto.randomBytes(6).toString('hex'),rooms=new Map(); // code -> {code,R,qs,gid,socks,timer}
 const rnd=(n,a)=>Array.from(crypto.randomBytes(n),b=>a[b%a.length]).join('');
@@ -46,44 +46,56 @@ async function picture(room){
       im={id:p.thumbnail.source,u:p.thumbnail.source,cr}}}catch(e){console.error('wiki',e.message)}
   await change(room,{k:'media',r,im});
 }
-const send=(ws,o)=>{if(ws.readyState===1)ws.send(JSON.stringify(o))};
-const ID=/^p[a-z0-9]{8,12}$/,TOK=/^[a-z0-9]{24}$/;
+const send=(ws,o)=>ws.send(JSON.stringify(o));
+const ID=/^p[a-z0-9]{8,12}$/,TOK=/^[a-z0-9]{24}$/,LONGEST=285e3; // finish just before Vercel would cut us off at 300 s
+const lines=new Set();
+const body=async q=>{const parts=[];let n=0;for await(const c of q){n+=c.length;if(n>400*1024)throw Error('too big');parts.push(c)}return JSON.parse(Buffer.concat(parts).toString()||'{}')};
 
-const server=http.createServer(async(q,s)=>{s.setHeader('content-type','application/json');s.setHeader('cache-control','no-store');let redis=false;try{redis=(await store.db()?.ping())==='PONG'}catch{}s.statusCode=redis?200:503;s.end(JSON.stringify({ok:redis,redis}))});
-const wss=new WebSocketServer({server,maxPayload:300*1024});
-wss.on('connection',ws=>{
-  ws.conn=ME+rnd(8,'abcdefghijklmnopqrstuvwxyz0123456789');ws.n=0;ws.alive=true;let room=null,queue=Promise.resolve();
-  const bucket=setInterval(()=>{ws.n=0},1000);
-  const on=async d=>{
-    if(d.ping){send(ws,{pong:[d.ping,ws.at]});return}
-    if(d.hi){const h=d.hi;if(ws.id||!ID.test(h.id)||!TOK.test(h.tok))return;if(!store.db())return send(ws,{err:'nodb'});
-      let code=String(h.code||'').toUpperCase();
-      if(h.create){let ok=null;for(let i=0;i<6&&!ok;i++){code=rnd(4,'BCDFGHJKLMNPQRSTVWXZ');const R=E.create(code,h.id,h.create),db=store.db();await db.set(key(code)+':q:'+R.gid,JSON.stringify(E.questions(h.create)),'EX',TTL);ok=await db.set(key(code),'1|'+JSON.stringify(R),'EX',TTL,'NX')}if(!ok)return send(ws,{err:'busy'})}
-      if(!/^[A-Z]{4}$/.test(code))return send(ws,{err:'noroom'});
-      room=await join(code);if(!room||room.R.S.bye)return send(ws,{err:'noroom'});
-      room.socks.add(ws);const no=await change(room,{k:'hi',id:h.id,tok:h.tok,name:h.name,av:h.av,tv:!!h.tv,sb:h.sb,conn:ws.conn});
-      if(no){room.socks.delete(ws);return send(ws,{err:no})}
-      ws.id=h.id;ws.room=room;send(ws,{code});show(room);return}
-    if(!room||!ws.id)return;let a=null;
-    if(d.act){a={k:'act',a:String(d.act),i:typeof d.i==='string'?d.i:undefined,r:d.r,ph:d.ph,ord:d.ord,id:ws.id};
-      if(a.a==='again'){if(ws.id!==room.R.owner)return;const g=d.g||{},gid=room.R.gid+1;await store.db().set(key(room.code)+':q:'+gid,JSON.stringify(E.questions(g)),'EX',TTL);a.g={...g,qs:(g.qs||[]).map(()=>[]),spare:(g.spare||[]).map(()=>[])};a.g.qs.length=Math.min(60,a.g.qs.length)}}
-    else if(d.buzz)a={k:'buzz',r:d.buzz.r,t:d.buzz.t,id:ws.id};else if('mic'in d)a={k:'mic',v:d.mic,id:ws.id};else if(d.have)a={k:'have',im:String(d.have),id:ws.id};
-    else if(d.sound)a={k:'sound',r:d.sound.r,c:d.sound.c,id:ws.id};else if(d.heard)a={k:'heard',r:d.heard.r,hits:d.heard.hits,text:d.heard.text,fail:d.heard.fail,id:ws.id};else if(d.challenge)a={k:'challenge',id:ws.id};
-    if(a?.a==='bad'&&ws.id===room.R.owner&&room.R.S.n>0){ // only ready-made questions go on the shared list
-      const S=room.R.S,q=E.Q(room.R,room.qs),k=qkey(q[1],q[2],q[4]),r=S.r,no=await change(room,a);if(no||a.r!==undefined&&a.r!==r||!BANK.has(k))return;
-      const off=room.R.S.r===r&&room.R.S.ph==='reveal'&&!room.R.S.bad;if(off)await store.db().hdel('tb:bad',k);else if(await store.db().hlen('tb:bad')<800)await store.db().hset('tb:bad',k,JSON.stringify({c:BANK.get(k),a:q[2],at:new Date().toISOString().slice(0,10)}));return}
-    if(a)await change(room,a);
-  };
-  ws.on('message',(b,bin)=>{ws.alive=true;ws.at=Date.now();if(bin||++ws.n>40)return;let d;try{d=JSON.parse(b)}catch{return}if(!d||typeof d!=='object')return;const at=ws.at;
-    if(d.ping){send(ws,{pong:[d.ping,at]});return}queue=queue.then(()=>on(d)).catch(e=>console.error('msg',e.message))});
-  ws.on('error',()=>{});
-  ws.on('close',()=>{clearInterval(bucket);if(!room)return;const r=room;r.socks.delete(ws);
-    // connections are cut now and then and come straight back, so wait before calling it leaving
-    setTimeout(()=>{(ws.id?change(r,{k:'left',id:ws.id,conn:ws.conn}):Promise.resolve()).catch(()=>{}).then(()=>forget(r))},5000)});
-});
-setInterval(()=>{for(const ws of wss.clients){if(!ws.alive){ws.terminate();continue}ws.alive=false;ws.ping()}},15000).unref();
-wss.on('connection',ws=>ws.on('pong',()=>{ws.alive=true}));
+// A phone opens its line: join or create the room, then keep the reply open and write each new view to it
+async function live(q,s,h){
+  s.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache, no-transform','x-accel-buffering':'no'});
+  const ws={conn:ME+rnd(8,'abcdefghijklmnopqrstuvwxyz0123456789'),readyState:1,send(x){if(this.readyState===1)s.write(x+'\n')},close(){if(this.readyState===1){this.readyState=3;s.end()}}};
+  let room=null,done;const over=new Promise(r=>done=r);const shut=()=>{ws.readyState=3;done()};s.on('close',shut);s.on('error',shut);lines.add(ws);ws.send('{}');
+  const no=x=>{send(ws,{err:x});ws.close()},end=setTimeout(()=>ws.close(),LONGEST);
+  try{
+    if(!h||!ID.test(h.id)||!TOK.test(h.tok))return no('noroom');if(!store.db())return no('nodb');
+    let code=String(h.code||'').toUpperCase();
+    if(h.create){let ok=null;for(let i=0;i<6&&!ok;i++){code=rnd(4,'BCDFGHJKLMNPQRSTVWXZ');const R=E.create(code,h.id,h.create),db=store.db();await db.set(key(code)+':q:'+R.gid,JSON.stringify(E.questions(h.create)),'EX',TTL);ok=await db.set(key(code),'1|'+JSON.stringify(R),'EX',TTL,'NX')}if(!ok)return no('busy')}
+    if(!/^[A-Z]{4}$/.test(code))return no('noroom');
+    room=await join(code);if(room)await reload(room);if(!room||room.R.S.bye)return no('noroom');
+    room.socks.add(ws);const bad=await change(room,{k:'hi',id:h.id,tok:h.tok,name:h.name,av:h.av,tv:!!h.tv,sb:h.sb,conn:ws.conn});
+    if(bad)return no(bad);ws.id=h.id;send(ws,{code,conn:ws.conn});show(room);await over;
+  }catch(e){console.error('live',e.message);ws.close()}
+  finally{clearTimeout(end);lines.delete(ws);if(room){room.socks.delete(ws);
+    // lines are swapped now and then and phones come straight back, so wait before calling it leaving
+    if(ws.id){await new Promise(r=>setTimeout(r,5000));await change(room,{k:'left',id:ws.id,conn:ws.conn}).catch(()=>{})}forget(room)}}
+}
+// A phone does something. This may reach a different copy from the one holding its line, so read the room afresh and check who it is
+async function said(d){
+  if(!d||!ID.test(d.id)||!/^[A-Z]{4}$/.test(d.code)||!Array.isArray(d.m))return'bad';
+  const room=await join(d.code);if(!room)return'noroom';await reload(room);if(room.R.tok[d.id]!==d.tok||typeof d.tok!=='string')return'taken';
+  try{for(const m of d.m.slice(0,40))if(m&&typeof m==='object')await act(room,d.id,m)}finally{clearTimeout(room.idle);room.idle=setTimeout(()=>forget(room),60000)}
+}
+async function act(room,id,d){let a=null;
+  if(d.bye)a={k:'left',id,conn:String(d.bye)};
+  else if(d.act){a={k:'act',a:String(d.act),i:typeof d.i==='string'?d.i:undefined,r:d.r,ph:d.ph,ord:d.ord,id};
+    if(a.a==='again'){if(id!==room.R.owner)return;const g=d.g||{},gid=room.R.gid+1;await store.db().set(key(room.code)+':q:'+gid,JSON.stringify(E.questions(g)),'EX',TTL);a.g={...g,qs:(g.qs||[]).map(()=>[]),spare:(g.spare||[]).map(()=>[])};a.g.qs.length=Math.min(60,a.g.qs.length)}}
+  else if(d.buzz)a={k:'buzz',r:d.buzz.r,t:d.buzz.t,id};else if('mic'in d)a={k:'mic',v:d.mic,id};else if(d.have)a={k:'have',im:String(d.have),id};
+  else if(d.sound)a={k:'sound',r:d.sound.r,c:d.sound.c,id};else if(d.heard)a={k:'heard',r:d.heard.r,hits:d.heard.hits,text:d.heard.text,fail:d.heard.fail,id};else if(d.challenge)a={k:'challenge',id};
+  if(a?.a==='bad'&&id===room.R.owner&&room.R.S.n>0){ // only ready-made questions go on the shared list
+    const S=room.R.S,q=E.Q(room.R,room.qs),k=qkey(q[1],q[2],q[4]),r=S.r,no=await change(room,a);if(no||a.r!==undefined&&a.r!==r||!BANK.has(k))return;
+    const off=room.R.S.r===r&&room.R.S.ph==='reveal'&&!room.R.S.bad;if(off)await store.db().hdel('tb:bad',k);else if(await store.db().hlen('tb:bad')<800)await store.db().hset('tb:bad',k,JSON.stringify({c:BANK.get(k),a:q[2],at:new Date().toISOString().slice(0,10)}));return}
+  if(a)await change(room,a);
+}
+module.exports=async(q,s)=>{
+  const at=Date.now();if(q.headers.origin==='https://rolanddutoit.github.io'){s.setHeader('access-control-allow-origin',q.headers.origin);s.setHeader('vary','origin')} // the same page is also served from GitHub
+  const out=(n,o)=>{s.statusCode=n;s.setHeader('content-type','application/json');s.setHeader('cache-control','no-store');s.end(JSON.stringify(o))};
+  if(q.method!=='POST'){let ok=false;try{ok=(await store.db()?.ping())==='PONG'}catch{}return out(ok?200:503,{ok,redis:ok})}
+  let d;try{d=await body(q)}catch{return out(400,{err:'bad'})}
+  if(d.ping)return out(200,{pong:[d.ping,at]});if(d.hi)return live(q,s,d.hi);
+  try{const e=await said(d);out(200,e?{err:e}:{ok:1})}catch(e){console.error('said',e.message);out(500,{err:'busy'})}
+};
+setInterval(()=>{for(const l of lines)l.send('{}')},4000).unref(); // so a phone can tell a quiet line from a dead one
 // If a whole copy of this function disappears it can't say its phones left, so the others notice its silence
 setInterval(()=>{const now=Date.now();for(const r of rooms.values()){if(!r.socks.size||!r.R)continue;store.db().publish(chan(r.code),'@'+ME).catch(()=>{});
   for(const[id,c]of Object.entries(r.R.conn)){const who=c.slice(0,12);if(who!==ME&&now-(r.peers.get(who)||r.born)>50000)change(r,{k:'left',id,conn:c}).catch(()=>{})}}},20000).unref();
-module.exports=server;

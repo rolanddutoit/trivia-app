@@ -74,27 +74,41 @@ let wl;const awake=async()=>{try{wl=await navigator.wakeLock.request('screen')}c
 
 /* ---------- connection. The room lives on the server; each phone holds one line to it and redials by itself ---------- */
 const AZ='abcdefghijklmnopqrstuvwxyz0123456789',wait_=n=>Math.min(4000,250*2**n);
+// One phone's line to the room: a reply that stays open for news, and small posts for what this phone does. Looks like a WebSocket to the code below.
+class Line{
+  constructor(){this.url=API+'/api/room';this.readyState=1;this.q=[];this.cut=new AbortController();setTimeout(()=>this.onopen?.(),0)}
+  post(o,x={}){return fetch(this.url,{method:'POST',body:JSON.stringify(o),...x})}
+  async send(m){const d=JSON.parse(m);
+    if(d.hi){this.me=d.hi;try{const r=await this.post(d,{signal:this.cut.signal});if(!r.ok)throw 0;const rd=r.body.getReader(),td=new TextDecoder();let b='';for(;;){const{done,value}=await rd.read();if(done)break;b+=td.decode(value,{stream:true});let i;while((i=b.indexOf('\n'))>=0){const l=b.slice(0,i);b=b.slice(i+1);if(!l)continue;const o=JSON.parse(l);if(o.code){this.code=o.code;this.conn=o.conn;this.flush()}this.onmessage?.({data:l})}}}catch{}return this.end()}
+    if(d.ping){try{const o=await(await this.post(d)).text();if(this.readyState===1)this.onmessage?.({data:o})}catch{}return}
+    this.q.push([Date.now(),d]);this.flush()}
+  async flush(){if(this.busy||!this.code||!this.q.length)return;this.busy=true; // in order, several at once if they pile up
+    while(this.q.length){const n=this.q.length,m=this.q.map(x=>x[1]);let ok=false;try{const r=await this.post({id:this.me.id,tok:this.me.tok,code:this.code,m},{signal:AbortSignal.timeout?.(8000)});ok=r.status<500}catch{}
+      if(ok)this.q.splice(0,n);else{this.q=this.q.filter(x=>Date.now()-x[0]<8000);await sleep(400)}}this.busy=false}
+  end(){if(this.readyState===3)return;this.readyState=3;this.onclose?.()}
+  close(){this.cut.abort();this.end()}
+  leave(){if(this.code)try{navigator.sendBeacon(this.url,JSON.stringify({id:this.me.id,tok:this.me.tok,code:this.code,m:[{bye:this.conn}]}))}catch{}this.close()}
+}
 function connect(hello,on){
   let ws=null,dead=false,tries=0,seen=0,born=0,n=0,out=[],sent={},burst=0,pt=0,dt=0,samples=[];
-  const url=(API||location.origin).replace('http','ws')+'/api/room';
   const line=(swap)=>{ // swap: open the new line before dropping the old one, so nothing is missed
-    if(dead)return;clearTimeout(dt);const c=new WebSocket(url);let ok=false;const slow=setTimeout(()=>{if(!ok)c.close()},9000);
+    if(dead)return;clearTimeout(dt);const c=new Line();let ok=false;const slow=setTimeout(()=>{if(!ok)c.close()},9000);
     c.onopen=()=>c.send(JSON.stringify({hi:hello()}));
-    c.onmessage=e=>{if(dead||ok&&c!==ws)return;seen=Date.now();let d;try{d=JSON.parse(e.data)}catch{return}
+    c.onmessage=e=>{if(dead||ok&&c!==ws)return;let d;try{d=JSON.parse(e.data)}catch{return}if(!d.pong)seen=Date.now(); // pings are answered separately, so they don't show the line is alive
       if(d.pong){const a=sent[d.pong[0]];if(a){delete sent[d.pong[0]];const now=Date.now();samples.push({rtt:now-a,off:d.pong[1]-(a+now)/2,at:now});samples=samples.slice(-12)}return}
       if(d.err){if(d.err==='busy')return c.close();clearTimeout(slow);if(!on.err(d.err)){dead=true;c.close()}else c.close();return}
       if(d.code){clearTimeout(slow);ok=true;const old=ws;ws=c;born=seen;tries=0;if(old&&old!==c){old.onclose=null;old.close()}on.code(d.code);on.up(true);for(const m of out.splice(0))if(Date.now()-m[0]<8000)c.send(m[1]);sync();return}
       if(d.s)on.state(d.s)};
     c.onclose=()=>{clearTimeout(slow);if(dead||ok&&c!==ws)return;if(c===ws)ws=null;if(swap&&ws)return;on.up(false);clearTimeout(dt);dt=setTimeout(line,wait_(tries++))}};
-  const ping=()=>{clearTimeout(pt);if(dead)return;if(ws?.readyState===1){n++;sent={[n]:Date.now(),[n-1]:sent[n-1]};ws.send('{"ping":'+n+'}')}pt=setTimeout(ping,burst-->0?300:4000)};
+  const ping=()=>{clearTimeout(pt);if(dead)return;if(ws?.readyState===1){n++;sent={[n]:Date.now(),[n-1]:sent[n-1]};ws.send('{"ping":'+n+'}')}pt=setTimeout(ping,burst-->0?300:25000)};
   const sync=()=>{burst=6;ping()};
   const timer=setInterval(()=>{if(ws&&Date.now()-seen>10000){const o=ws;ws=null;o.onclose=null;o.close();on.up(false);line()}
     else if(ws&&Date.now()-born>200000&&on.calm()){born=Date.now();line(true)}},1000); // the host cuts every line after a few minutes, so change over in a quiet moment
   line();
   return{send(o){const m=JSON.stringify(o);if(ws?.readyState===1)ws.send(m);else{out.push([Date.now(),m]);out=out.slice(-20)}},
     offset:()=>samples.length?samples.reduce((a,b)=>b.rtt<a.rtt?b:a).off:null,sync,
-    check(){const was=seen;ping();setTimeout(()=>{if(!dead&&ws&&seen===was){const o=ws;ws=null;o.onclose=null;o.close();line()}else if(!dead&&!ws){tries=0;line()}},1500)}, // phone just woke or changed network
-    close(){dead=true;clearInterval(timer);clearTimeout(pt);clearTimeout(dt);ws?.close()}}}
+    check(){if(dead)return;ping();if(ws&&Date.now()-seen>5000){const o=ws;ws=null;o.onclose=null;o.close();line()}else if(!ws){tries=0;line()}}, // phone just woke or changed network
+    close(){dead=true;clearInterval(timer);clearTimeout(pt);clearTimeout(dt);ws?.leave()}}}
 const offset=()=>net?.offset()??0,script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
 const link=()=>location.href.split('#')[0]+'#'+me.code;
 
