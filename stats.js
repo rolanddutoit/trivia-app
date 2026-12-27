@@ -1,13 +1,13 @@
 /* Who answers what, how often and how fast. The game keeps a short log of finished questions; everything here is worked out from it.
    One log entry: {r: round, c: category, l: difficulty 1-3, w: winner's ID or '', p: [IDs who were playing], a: [[ID, ms from the question opening, 1 right | 0 wrong | 2 not judged]],
-   q: question, n: answer, t: [[ID, points after it]], d: 1 if it was worth double} */
+   q: question, n: answer, t: [[ID, points after it]], d: 1 if it was worth double, b: 1 for a tie breaker} */
 const Stats=(()=>{
 /* ---------- the log ---------- */
 function entry(s,said){ // s: the state while the answer is showing; said: [[ID, time]] of everyone heard giving the right answer
   const had=(id,l)=>l.some(x=>x[0]===id),ms=t=>Math.max(0,Math.round(t-(s.o||t)));
   const a=s.m==='v'?(s.win?said||[]:[]).map(([id,t])=>[id,ms(t),1]):(s.bz||[]).map(([id,t])=>[id,ms(t),id===s.win?1:(s.out||[]).includes(id)?0:2]);
   if(s.win&&!had(s.win,a))a.push([s.win,null,1]); // points given by hand
-  return{q:s.q||'',n:s.a||'',t:s.pl.map(p=>[p[0],p[2]]),...(s.x2?{d:1}:{}),r:s.r,c:s.cat||'Other questions',l:s.lv||0,w:s.win||'',p:s.pl.filter(p=>(p[3]||had(p[0],a))&&p[0]!==s.sit).map(p=>p[0]),a};
+  return{q:s.q||'',n:s.a||'',t:s.pl.map(p=>[p[0],p[2]]),...(s.x2?{d:1}:{}),...(s.tb?{b:1}:{}),r:s.r,c:s.cat||'Other questions',l:s.lv||0,w:s.win||'',p:s.pl.filter(p=>(p[3]||had(p[0],a))&&p[0]!==s.sit&&(!s.tb||s.tb.includes(p[0]))).map(p=>p[0]),a};
 }
 const add=(log,e)=>[...(log||[]).filter(x=>x.r!==e.r),e].slice(-200); // a corrected question replaces its first version
 
@@ -63,7 +63,7 @@ function chart(s,me){
 }
 function list(s){
   const nm=id=>{const p=s.pl.find(x=>x[0]===id);return p?`${face(p)} ${H(p[1])}`:'Someone who left'},sec=x=>x!=null?` in ${(x/1000).toFixed(1)} s`:'';
-  return`<div class="card"><b>Every question</b><ol class="qs">${s.log.map(e=>{const w=e.a.find(x=>x[0]===e.w),bad=e.a.filter(x=>x[2]===0).map(x=>nm(x[0])),also=e.a.filter(x=>x[2]===1&&x[0]!==e.w).map(x=>nm(x[0]));return`<li><p>${H(e.q||e.c)}</p>${e.n?`<p><b>${H(e.n)}</b></p>`:''}<p class="${e.w?'got':'none'}">${e.w?`${nm(e.w)} got it${sec(w?.[1])}${e.d?', double points':''}`:'Nobody got it'}</p>${also.length?`<p class="sm">Also right, but later: ${also.join(', ')}</p>`:''}${bad.length?`<p class="sm">Wrong: ${bad.join(', ')}</p>`:''}</li>`}).join('')}</ol></div>`;
+  return`<div class="card"><b>Every question</b><ol class="qs">${s.log.map(e=>{const w=e.a.find(x=>x[0]===e.w),bad=e.a.filter(x=>x[2]===0).map(x=>nm(x[0])),also=e.a.filter(x=>x[2]===1&&x[0]!==e.w).map(x=>nm(x[0]));return`<li>${e.b?'<p class="sm"><b>Tie breaker</b></p>':''}<p>${H(e.q||e.c)}</p>${e.n?`<p><b>${H(e.n)}</b></p>`:''}<p class="${e.w?'got':'none'}">${e.w?`${nm(e.w)} got it${sec(w?.[1])}${e.d?', double points':''}`:'Nobody got it'}</p>${also.length?`<p class="sm">Also right, but later: ${also.join(', ')}</p>`:''}${bad.length?`<p class="sm">Wrong: ${bad.join(', ')}</p>`:''}</li>`}).join('')}</ol></div>`;
 }
 const recap=(s,me='')=>s.log?.length?`<div class="recap">${chart(s,me)}${list(s)}</div>`:'';
 if(typeof document!=='undefined'){

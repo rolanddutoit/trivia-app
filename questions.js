@@ -1887,3 +1887,4 @@ Object.assign(PACKS,{
 ["What animal is this?","Saiga; Saiga antelope",3,"https://en.wikipedia.org/wiki/Saiga_antelope",{"w":"Saiga antelope"}]]
 });
 const PICS=["Flags","Mystery maps","Landmarks","Animals"];
+if(typeof module!=='undefined')module.exports={PACKS,PICS};

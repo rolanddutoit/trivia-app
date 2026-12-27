@@ -6,16 +6,16 @@
 <meta name="claude:search" content="Live multiplayer trivia night game for phones. One person runs a room and can play too, everyone else joins with a four-letter code and gets a big red buzzer. Players can also just say the answer: each phone records, and the game works out who said it first, with a timeline of waveforms to check. Scores update live. Bold yellow game-show look. Also called a quiz buzzer, pub quiz or game show buzzer system.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="look.css?v=12">
+<link rel="stylesheet" href="look.css?v=13">
 </head>
 <body>
 <div id="screen" hidden></div>
 <main id="app"><h1>Trivia buzzers</h1><p>Loading the room…</p></main>
-<script src="questions.js?v=12"></script>
-<script src="maker.js?v=12"></script>
-<script src="fun.js?v=12"></script>
-<script src="voice.js?v=12"></script>
-<script src="stats.js?v=12"></script>
+<script src="questions.js?v=13"></script>
+<script src="maker.js?v=13"></script>
+<script src="fun.js?v=13"></script>
+<script src="voice.js?v=13"></script>
+<script src="stats.js?v=13"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -41,7 +41,11 @@ const tiles=c=>`<div class="code" role="img" aria-label="Room code ${[...c].join
 const crowd=(pl,me)=>`<div class="crowd">${pl.map(p=>`<div data-p="${esc(p[0])}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><i>${Fun.av(p[5])||'🙂'}</i>${esc(p[1])}${!p[3]?'<small>offline</small>':S?.adm&&S.m==='v'?`<small>${MIC[p[4]||0]}</small>`:''}</div>`).join('')}</div>`;
 const LV=['','Easy','Medium','Hard'];
 const CATS=()=>{const c=store('localStorage','tb-cats');return c&&typeof c==='object'?c:{}}; // the host's own researched categories: {name:[[question,answer,difficulty,source]]}
-const bank=c=>PACKS[c]||CATS()[c]||[];
+// The page is also served from GitHub, which can't run the server, so there it talks to the one on Vercel
+const API=/\.github\.io$/.test(location.hostname)?'https://trivia-app-two-kappa.vercel.app':'';
+let BAD=new Set(store('localStorage','tb-bad')||[]);const dropped=(k,on)=>{on?BAD.add(k):BAD.delete(k);store('localStorage','tb-bad',[...BAD].slice(-1000))};
+const loadBad=()=>fetch(API+'/api/bad').then(r=>r.json()).then(d=>{for(const x of d.bad||[])BAD.add(x.k)}).catch(()=>{});loadBad(); // questions any host has flagged
+const bank=c=>(PACKS[c]||CATS()[c]||[]).filter(q=>!BAD.has(qkey(q[0],q[1],q[4])));
 const shown=a=>String(a||'').split(';')[0].trim();
 // What this phone has already seen, oldest first. Picture questions share their wording, so the answer is part of the key.
 const qkey=(q,a,m)=>m?q+'|'+shown(a):q;let used_=[];const history_=()=>store('localStorage','tb-used')||used_; // also kept in memory, for private tabs that can't save
@@ -72,7 +76,7 @@ let wl;const awake=async()=>{try{wl=await navigator.wakeLock.request('screen')}c
 const AZ='abcdefghijklmnopqrstuvwxyz0123456789',wait_=n=>Math.min(4000,250*2**n);
 function connect(hello,on){
   let ws=null,dead=false,tries=0,seen=0,born=0,n=0,out=[],sent={},burst=0,pt=0,dt=0,samples=[];
-  const url=location.protocol.replace('http','ws')+'//'+location.host+'/api/room';
+  const url=(API||location.origin).replace('http','ws')+'/api/room';
   const line=(swap)=>{ // swap: open the new line before dropping the old one, so nothing is missed
     if(dead)return;clearTimeout(dt);const c=new WebSocket(url);let ok=false;const slow=setTimeout(()=>{if(!ok)c.close()},9000);
     c.onopen=()=>c.send(JSON.stringify({hi:hello()}));
@@ -118,7 +122,7 @@ async function enter({pool=null,code='',name,tv,av,create,files=[]}){
       setTimeout(()=>home({noroom:'There is no room '+me?.code+'. Check the code and try again.',kicked:'You were removed from that room.',full:'That room is full. It holds up to '+MAXP+' players.',nodb:'The game server has no database yet, so rooms can\'t open.'}[e]||'Could not join that room. Try again.'),0)}});
 }
 let sending=0;async function upload(files){ // your own pictures, so every phone can show them
-  sending+=files.length;for(const[b,f]of files){try{const x=await Fun.get(b);if(x)for(let i=0;i<3;i++){const r=await fetch(`/api/clip?k=${f}&room=${me.code}`,{method:'POST',body:x}).catch(()=>0);if(r&&(r.ok||r.status===409))break;await sleep(800)}}catch{}sending--;if(S&&!editing)draw_()}
+  sending+=files.length;for(const[b,f]of files){try{const x=await Fun.get(b);if(x)for(let i=0;i<3;i++){const r=await fetch(`${API}/api/clip?k=${f}&room=${me.code}`,{method:'POST',body:x}).catch(()=>0);if(r&&(r.ok||r.status===409))break;await sleep(800)}}catch{}sending--;if(S&&!editing)draw_()}
 }
 /* ---------- a new state from the server ---------- */
 function onState(s){
@@ -129,7 +133,7 @@ function onState(s){
   if(!was||was.r!==s.r)clearSound();
   if(s.im&&me.have!==s.im.id){me.have=s.im.id;const id=s.im.id,r=s.r;Fun.preload(src(s.im)).then(async ok=>{for(let i=0;!ok&&i<3;i++){await sleep(700);ok=await Fun.preload(src(s.im))}if(S?.r===r){net?.send({have:id});if(!editing)draw_()}})}
   if(!me.tv&&s.m==='v'&&s.ph==='check'&&s.due?.includes(me.id)&&sentFor!==s.r){sentFor=s.r;record(s)}
-  if((s.pick||s.ch)&&clip?.r===s.r&&!clip.up){clip.up=1;fetch(`/api/clip?k=${clip.f}&room=${me.code}`,{method:'POST',body:Voice.squeeze(clip.pcm)}).catch(()=>{clip.up=0})}
+  if((s.pick||s.ch)&&clip?.r===s.r&&!clip.up){clip.up=1;fetch(`${API}/api/clip?k=${clip.f}&room=${me.code}`,{method:'POST',body:Voice.squeeze(clip.pcm)}).catch(()=>{clip.up=0})}
   if(s.snd&&['check','reveal'].includes(s.ph))gather(s);
   if(s.q&&s.a&&s.ph==='reveal'&&was?.ph!=='reveal')seen(qkey(s.q,s.a,s.im||s.vid));else if(s.adm===2&&s.q&&was?.q!==s.q&&!s.im&&!s.vid)seen(s.q);
   const loud=s.adm||me.tv;
@@ -285,7 +289,7 @@ function screenOff(){const e=$('#screen');if(!e)return;const v=e.querySelector('
 /* ---------- running the game ---------- */
 let sure='',sureT=0;const twice=k=>{if(sure===k){sure='';clearTimeout(sureT);return true}sure=k;clearTimeout(sureT);sureT=setTimeout(()=>{sure='';if(S&&!editing)draw_()},4000);draw_()};
 const act=(a,i,x={})=>net?.send({act:a,...(i?{i}:{}),...(['up','down','kick','crown','close','again','undo'].includes(a)?{}:{r:S.r,ph:S.ph}),...x});
-const mine_={start(){ // swap out anything somebody in the room has already played, on this phone or theirs
+const mine_={bad(){if(S.ph!=='reveal'&&!twice('bad'))return;const live=S.ph!=='reveal';const a=S.a||S.ans;if(a)dropped(qkey(S.q,a,S.im||S.vid),live||!S.bad);act('bad');if(live)setTimeout(loadBad,1500)},start(){ // swap out anything somebody in the room has already played, on this phone or theirs
     if(!me.pool||!S.sb)return act('start');const[n,all]=me.pool,l=draw_q(all,roomSeen(S.sb)).map(q=>all.indexOf(q));act('start','',{ord:[...shuffle(l.slice(0,n)),...l.slice(n)]})},edit(){edit=!edit;draw_()},play(id){playing===id?hush():play(id)},zoom(){wide=!wide;hush();draw_()},again(){setup()},challenge(){net.send({challenge:1})},
   close(){if(twice('close')){act('close')}},crown(i){if(twice('crown'+i)){edit=false;act('crown',i)}},right(){act('right',S.cur)},wrong(){act('wrong',S.cur)}};
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!S||!me)return;const{a,i}=b.dataset;if(Date.now()<calm&&!['play','zoom','edit','up','down','kick','crown'].includes(a))return;unlock();mine_[a]?mine_[a](i):act(a,i)});
@@ -296,7 +300,7 @@ const snd=new Audio();snd.onended=()=>hush();
 function ding(){try{const c=Voice.chirp();snd.pause();snd.src=URL.createObjectURL(Voice.wav(Int16Array.from(c,x=>x*26000)));snd.volume=1;snd.play().catch(()=>{})}catch{}}
 function clearSound(){clips={};wide=false;playing='';snd.pause()}
 function gather(s){ // outlines come with the state; the recordings are fetched only now that someone wants to listen
-  for(const[id,c]of Object.entries(s.snd)){const o=clips[id]??={};Object.assign(o,c,{env:o.b===c.env?o.env:Voice.unpack(c.env),b:c.env});if(o.f&&!o.pcm&&!o.busy){o.busy=1;const r=s.r;(async()=>{for(let i=0;i<14&&S?.r===r;i++){try{const x=await fetch('/api/clip?k='+o.f);if(x.ok){o.pcm=Voice.unsqueeze(new Uint8Array(await x.arrayBuffer()));if(S?.r===r&&!playing&&!editing)draw_();return}}catch{}await sleep(500+i*150)}o.lost=1;if(S?.r===r&&!editing&&!playing)draw_()})()}}}
+  for(const[id,c]of Object.entries(s.snd)){const o=clips[id]??={};Object.assign(o,c,{env:o.b===c.env?o.env:Voice.unpack(c.env),b:c.env});if(o.f&&!o.pcm&&!o.busy){o.busy=1;const r=s.r;(async()=>{for(let i=0;i<14&&S?.r===r;i++){try{const x=await fetch(API+'/api/clip?k='+o.f);if(x.ok){o.pcm=Voice.unsqueeze(new Uint8Array(await x.arrayBuffer()));if(S?.r===r&&!playing&&!editing)draw_();return}}catch{}await sleep(500+i*150)}o.lost=1;if(S?.r===r&&!editing&&!playing)draw_()})()}}}
 function setView(v){const end=(S.c||S.o+1e4)-S.o;if(wide||!v.length)return view=[-300,end];const a=v[0].t-S.o,b=Math.min(v.at(-1).t-S.o,a+3500);const span=Math.max(1600,b-a+1200);view=[Math.max(-300,a-450),Math.max(-300,a-450)+span]}
 function wave(c,hit,win){
   const[a,b]=view,N=150,st=(b-a)/N,z=c.t0+c.shift-S.o;let bars='',mark='';
@@ -314,7 +318,7 @@ function timeline(){
       <div class="row">${c.pcm?`<button data-a="play" data-i="${e}">${playing===id?'Stop':'Play'}</button>`:`<span class="sm">${c.lost?'The recording didn\'t arrive.':'Fetching the recording…'}</span>`}${judge&&s.win!==id?`<button data-a="award" data-i="${e}" class="${!done&&i===0?'good':''}">Give +${pts(s)}</button>`:''}</div></div>`}).join('')
   +`<div class="ticks">${[0,.25,.5,.75,1].map(k=>`<span>${((view[0]+(view[1]-view[0])*k)/1000).toFixed(1)} s</span>`).join('')}</div>`;
 }
-const pts=s=>s.x2?POINTS*2:POINTS;
+const pts=s=>s.tb?1:s.x2?POINTS*2:POINTS;
 function play(id,from=view[0]){
   const cs=(id==='*'?Object.values(clips):[clips[id]]).filter(c=>c?.pcm);if(!cs.length)return;
   playing=id;playFrom=Math.max(view[0],from);snd.pause();snd.src=URL.createObjectURL(Voice.wav(Voice.mix(cs,S.o+playFrom,S.o+view[1])));snd.play().catch(()=>hush());draw_();requestAnimationFrame(head);
@@ -325,12 +329,13 @@ app.addEventListener('click',e=>{const w=e.target.closest('[data-w]');if(!w||!cl
 const MIC=['mic off','getting speech ready','mic ready','mic on, no speech text'];
 const gap=(i,b=S.bz)=>{if(!i)return'First';const d=b[i][1]-b[0][1];return'+'+(d/1000).toFixed(2)+' s'+(d<30?', photo finish':'')};
 const board=(pl,me,ed)=>{const s=[...pl].sort((a,b)=>b[2]-a[2]);return`<ol>${s.map(p=>`<li data-p="${esc(p[0])}" data-s="${+p[2]||0}" class="${p[0]===me?'me ':''}${p[3]?'':'off'}"><span>${1+s.filter(x=>x[2]>p[2]).length}</span><span class="n">${nm(p)}${p[3]?S?.adm&&S.m==='v'&&p[4]!==2?` <small>(${MIC[p[4]||0]})</small>`:'':' (offline)'}</span>${ed?`<button data-a="down" data-i="${esc(p[0])}" aria-label="Take 5 from ${esc(p[1])}">−5</button>`:''}<b>${+p[2]||0}</b>${ed?`<button data-a="up" data-i="${esc(p[0])}" aria-label="Give 5 to ${esc(p[1])}">+5</button>${p[0]===S.own?'':`<button data-a="kick" data-i="${esc(p[0])}" aria-label="Remove ${esc(p[1])}">✕</button>`}${p[0]!==S.own&&p[3]?`<button class="crown" data-a="crown" data-i="${esc(p[0])}">${sure==='crown'+p[0]?'Tap again to hand over':'Put in charge'}</button>`:''}`:''}</li>`).join('')}</ol>`};
-const src=i=>i?.u||'';
-const picture=(s,full)=>{const u=src(s.im);if(!s.im||!u||!/^(https:\/\/[a-z]+\.wikimedia\.org\/|pics\/\w+\.svg$|\/api\/clip\?k=[a-z0-9]{20}$)/.test(u))return'';const z=s.z&&!full&&s.ph!=='reveal',T=(s.e&&s.m==='v'?s.e-s.o:12000)/1000,past=s.o&&s.ph!=='read'?Math.max(0,(Date.now()+(offset()||0)-s.o)/1000):0;
+const src=i=>(/^\/api\//.test(i?.u)?API:'')+(i?.u||'');
+const picture=(s,full)=>{const u=src(s.im);if(!s.im||!u||!/^(https:\/\/[a-z]+\.wikimedia\.org\/|pics\/\w+\.svg$|\/api\/clip\?k=[a-z0-9]{20}$)/.test(s.im.u))return'';const z=s.z&&!full&&s.ph!=='reveal',T=(s.e&&s.m==='v'?s.e-s.o:12000)/1000,past=s.o&&s.ph!=='read'?Math.max(0,(Date.now()+(offset()||0)-s.o)/1000):0;
   return`<div class="pic ${z?'zoom':''}" style="--t:${T}s"><img src="${esc(u)}" alt="Picture for this question" style="${z?`animation-delay:-${past.toFixed(2)}s;${s.ph==='read'?'animation-play-state:paused;':''}transform-origin:${25+s.r*37%50}% ${25+s.r*53%50}%`:''}"></div>${s.im.cr&&s.ph==='reveal'?`<p class="sm">Photo: ${esc(s.im.cr)}</p>`:''}`};
-const extras=s=>(s.x2?'<span class="badge">Double points</span>':'')+(s.st?.[1]>2?`<span class="badge">${nm(s.pl.find(p=>p[0]===s.st[0]))}: ${+s.st[1]} in a row</span>`:'');
+const list_=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0]||'',tied=s=>{const m=Math.max(...s.pl.map(p=>p[2]));return s.pl.filter(p=>p[2]===m)},versus=t=>t.length>3?t.length+' players':t.map(nm).join(' v '),count_=s=>s.tb?'Tie breaker':s.N?`${+s.n} of ${+s.N}`:'Question '+ +s.n;
+const extras=s=>(s.tb?'<span class="badge">Sudden death</span>':'')+(s.x2?'<span class="badge">Double points</span>':'')+(s.st?.[1]>2?`<span class="badge">${nm(s.pl.find(p=>p[0]===s.st[0]))}: ${+s.st[1]} in a row</span>`:'');
 function numbers(end){const e=$('.count');if(!e)return;const o=offset()||0;let was='';const f=()=>{if(!e.isConnected)return;const n=String(Math.max(1,Math.min(3,Math.ceil((end-Date.now()-o)/900))));if(n!==was){was=n;e.textContent=n;e.style.animation='none';void e.offsetWidth;e.style.animation=''}requestAnimationFrame(f)};f()}
-const getReady=s=>`<div class="stage"><h2>${s.n===1?'First question':s.x2?'Last one, double points!':'Question '+ +s.n}</h2>${s.cd?'<div class="count" aria-hidden="true">3</div>':dots+`<p>${s.im?'Sending the picture to everyone':'Loading'}</p>`}<p><b>${esc(s.cat)}${LV[s.lv]?', '+LV[s.lv].toLowerCase():''}</b></p></div>`;
+const getReady=s=>`<div class="stage"><h2>${s.tb?'Tie breaker!':s.n===1?'First question':s.x2?'Last one, double points!':'Question '+ +s.n}</h2>${s.cd?'<div class="count" aria-hidden="true">3</div>':dots+`<p>${s.im?'Sending the picture to everyone':'Loading'}</p>`}<p><b>${s.tb?versus(s.pl.filter(p=>s.tb.includes(p[0]))):esc(s.cat)+(LV[s.lv]?', '+LV[s.lv].toLowerCase():'')}</b></p>${s.tb?'<p>First right answer wins</p>':''}</div>`;
 const podium=pl=>{const t=[...pl].sort((a,b)=>b[2]-a[2]).slice(0,3);if(t.length<2)return'';const c=p=>p?`<div><em>${Fun.av(p[5])||'★'}</em>${esc(p[1])}<span>${+p[2]}</span></div>`:'<span></span>';return`<div class="pod">${c(t[1])}${c(t[0])}${c(t[2])}</div>`};
 const B=(a,l,c='')=>`<button data-a="${a}" class="${c}">${l}</button>`;
 const draw_=()=>{if(S&&me)me.tv?tvDraw():S.solo&&S.adm===2?hostDraw():playDraw()};
@@ -343,16 +348,18 @@ function controls(s){
   if(s.ph==='open')return s.m==='v'?B('stop','Stop and check',main)+pair(skip,see):pair(skip,see);
   if(s.ph==='judge')return s.sh||!s.hasA||s.ans||s.solo?pair(B('wrong','Wrong','main'),B('right','Right +'+pts(s),'good main')):B('show','Show the answer','main');
   if(s.ph==='check')return s.pick?(w?`<button data-a="award" data-i="${esc(w.id)}" class="good main">Give ${nm(P_(w.id))} +${pts(s)}</button>`:'')+pair(skip,B('reveal','No points')):skip;
-  if(s.ph==='reveal')return B('next',last?'Show the winners':'Next question','main');
-  return s.adm===2?B('again','Play again with this room','main'):'';
+  const t=s.ph==='end'||s.ph==='reveal'&&(last||s.tb)?tied(s):[],tb=t.length>1?B('tie','Tie breaker: '+versus(t),'main'):'';
+  if(s.ph==='reveal'&&tb)return tb+B('next','Leave it as a tie');
+  if(s.ph==='reveal')return B('next',last||s.tb?'Show the winners':'Next question','main');
+  return tb+(s.adm===2?B('again','Play again with this room',tb?'':'main'):'');
 }
-const tools=s=>s.adm!==2?'':(s.undo?B('undo','Undo last call'):'')+(s.pl.length?B('edit',edit?'Done editing':'Players and scores'):'')+(s.ph!=='lobby'&&s.ph!=='end'?B('end','End game'):'')+(['open','judge','ready'].includes(s.ph)?'':B('close',sure==='close'?'Tap again to close':'Close room'));
+const tools=s=>s.adm!==2?'':(s.undo?B('undo','Undo last call'):'')+(s.n>0&&['read','open','judge','check','reveal'].includes(s.ph)&&s.hasA?B('bad',s.bad?'Flagged as bad. Undo':sure==='bad'?'Tap again to drop this question':'Bad question'):'')+(s.pl.length?B('edit',edit?'Done editing':'Players and scores'):'')+(s.ph!=='lobby'&&s.ph!=='end'?B('end','End game'):'')+(['open','judge','ready'].includes(s.ph)?'':B('close',sure==='close'?'Tap again to close':'Close room'));
 const invite=()=>`<div class="card">${tiles(me.code)}<div id="qr"></div><p class="sm" style="text-align:center">Scan to join, or go to <b>${esc(link().split(/[?#]/)[0].replace(/^https?:\/\//,'').replace(/\/$/,''))}</b></p></div>`;
 const listening=s=>{const n=s.due?.length||0;return n?`${dots}<p>Checking ${n} phone${n>1?'s':''}</p>`:dots};
 function hostDraw(){ // runs the game without playing, so this phone may see the answers
   const s=S,who=id=>nm(P_(id)),pic=id=>Fun.av(P_(id)?.[5]);
   mood({lobby:'rays',ready:'hot rays',judge:'hot',end:'hot rays'}[s.ph]||'');
-  let h=top_('Room '+me.code,s.ph==='lobby'?s.pl.length+' joined':s.ph==='end'?'Final scores':s.N?`${s.n} of ${s.N}`:'Question '+s.n);
+  let h=top_('Room '+me.code,s.ph==='lobby'?s.pl.length+' joined':s.ph==='end'?'Final scores':count_(s));
   const ask=small=>`<div class="ask ${small?'small':''}">${meta(s)}<p class="q">${s.q?esc(s.q):'Ask your question out loud'}</p>${picture(s,true)}${s.ans&&!small?`<p>Answer: <b>${esc(s.ans)}</b></p>`:''}</div>`;
   const big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`,scores=s.pl.length?board(s.pl,me.id,edit):'<p>No players yet. They can still join with the room code.</p>';
   if(s.ph==='lobby')h+=invite()+(edit?board(s.pl,me.id,true):s.pl.length?crowd(s.pl):'<p style="text-align:center"><b>Waiting for the first player</b></p>')+'<p class="sm" style="text-align:center">Got a TV or laptop? Open the same page on it, enter the code and choose “Use this as the big screen”.</p>';
@@ -404,7 +411,7 @@ function buzz(e){
   const b=$('#buzz');if(b){b.classList.add('down');b.disabled=true;b.textContent='In!'}
 }
 function playDraw(){
-  const s=S,p=P_(me.id),i=s.bz.findIndex(b=>b[0]===me.id),out=s.out.includes(me.id),mine=s.ph==='judge'&&s.cur===me.id,live=s.ph==='open'||s.ph==='judge',sit=s.sit===me.id,name=id=>nm(P_(id))||'Someone',boss=name(s.own);
+  const s=S,p=P_(me.id),i=s.bz.findIndex(b=>b[0]===me.id),out=s.out.includes(me.id),mine=s.ph==='judge'&&s.cur===me.id,live=s.ph==='open'||s.ph==='judge',sit=s.sit===me.id||s.tb&&!s.tb.includes(me.id),name=id=>nm(P_(id))||'Someone',boss=name(s.own);
   mood((s.ph==='ready'||s.ph==='end'?'hot rays':mine||s.ph==='reveal'&&s.win===me.id?'first rays':out&&live?'out':s.ph==='lobby'?'rays':'')+(s.im&&live||s.adm&&live?' haspic':''));
   if(mine&&!wasFirst)navigator.vibrate?.([150,60,150]);wasFirst=mine;
   let h=top_(nm(p)||esc(me.name),(p?.[2]||0)+' points'+(s.n>0&&s.pl.length>1&&s.pl.some(x=>x[2])?', '+ord(place(s,p)):''));
@@ -412,14 +419,14 @@ function playDraw(){
   else if(s.ph==='ready')h+=getReady(s);
   else if(s.ph==='end'){const r=place(s,p);h+=`<div class="who"><h1>${r===1?(s.pl.filter(x=>x[2]===p?.[2]).length>1?'You tied for first!':'You won!'):'You came '+ord(r)}</h1></div>${podium(s.pl)}<div class="late">${board(s.pl,me.id,edit&&s.adm===2)}</div>`+(s.log?.length?Stats.recap(s,me.id)+statsBig:'')}
   else{
-    const ask=small=>`<div class="ask ${small?'small':''}">${meta(s,s.N?`${+s.n} of ${+s.N}`:'Question '+ +s.n)}<p class="q">${s.q?esc(s.q):s.solo?'Listen to the host':'Listen for the question'}</p>${s.vid&&!small&&!s.adm?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} ${s.solo?'the host':boss}'s phone.</p>`:''}${picture(s)}</div>`;
+    const ask=small=>`<div class="ask ${small?'small':''}">${meta(s,count_(s))}<p class="q">${s.q?esc(s.q):s.solo?'Listen to the host':'Listen for the question'}</p>${s.vid&&!small&&!s.adm?`<p class="sm">${s.vid.k==='audio'?'Listen to':'Watch'} ${s.solo?'the host':boss}'s phone.</p>`:''}${picture(s)}</div>`;
     if(s.ph==='reveal'){const w=P_(s.win),won=s.win===me.id;h+=`<div class="who">${w?`<i>${Fun.av(w[5])}</i>`:''}<h1>${won?'You got it!':w?esc(w[1])+' got it':'No one got it'}</h1>${s.a?`<p class="ans">${esc(s.a)}</p>`:''}${won?`<span class="plus">+${pts(s)}</span>`:''}${i>0?`<p>You buzzed ${ord(i+1)}, ${gap(i,s.bz)}.</p>`:''}${s.m==='v'?spoke(s):''}</div>`;
       if(s.m==='v'&&!s.solo&&!s.pick)h+=s.ch?`<div class="card"><b>${name(s.ch)} challenged it. Have a listen.</b><div style="display:grid;gap:12px">${timeline()}</div>${s.adm?(s.win?B('award','Nobody gets the points').replace('data-a="award"','data-a="award" data-i="none"'):''):`<p class="sm">${boss} can move the points.</p>`}</div>`:s.pl.some(x=>x[4])?B('challenge','Challenge this'):'';
       h+=ask(true)+board(s.pl,me.id,edit&&s.adm===2)}
     else h+=ask(mine||s.ph==='check'&&s.pick);
     if(s.ph==='reveal');
     else if(s.ph==='judge'&&s.sh)h+=`<div class="stage"><div class="who"><i>${Fun.av(P_(s.cur)?.[5])}</i><p class="tag">The answer is</p><p class="ans">${esc(s.a)}</p><h2>${mine?'Did you get it?':'Did '+name(s.cur)+' get it?'}</h2>${s.adm?'':`<p>${boss} makes the call.</p>`}</div></div>`;
-    else if(sit)h+=`<div class="stage"><h2>You wrote this one</h2><p>So you sit it out.${s.ans?` The answer is <b>${esc(s.ans)}</b>.`:''}${s.cur?' '+name(s.cur)+' is answering.':''}</p></div>`;
+    else if(sit)h+=`<div class="stage"><h2>${s.tb?'Sudden death':'You wrote this one'}</h2><p>${s.tb?list_(s.pl.filter(p=>s.tb.includes(p[0])).map(nm))+' are playing for the win. You sit this one out.':'So you sit it out.'}${s.ans?` The answer is <b>${esc(s.ans)}</b>.`:''}${s.cur?' '+name(s.cur)+' is answering.':''}</p></div>`;
     else if(s.m==='v')h+=s.ph==='check'?(s.pick&&s.adm?`<h2>Who said it first?</h2>${Object.keys(clips).length?timeline():givers(s)}`:`<div class="stage"><h2>${s.pick?'Deciding who was first':'Checking who was first'}</h2>${dots}</div>`):!me.mic?micCard():`<div class="stage"><div class="house" ${s.ph==='read'?'style="opacity:.45"':''}><div id="mic">${s.ph==='read'?'Wait':'Say it!'}</div></div><p><b>${s.ph==='read'?'Mics open soon':'Say the answer out loud'}</b></p></div>${s.ph==='open'?'<div class="time" hidden><i></i></div>':''}`;
     else if(mine)h+=`<div class="stage"><div class="who"><i>${Fun.av(p?.[5])}</i><h1>You're up!</h1><p><b>Say your answer out loud${s.adm?', then tap Show the answer':''}</b></p></div></div>`;
     else if(out)h+=`<div class="stage"><h2>Not this one</h2><p>${s.cur?name(s.cur)+' is answering.':'You\'re out until the next question.'}</p></div>`;
@@ -433,9 +440,9 @@ function playDraw(){
 function tvDraw(){ // a TV or laptop that shows the game but doesn't play
   const s=S,P=id=>s.pl.find(x=>x[0]===id),k=s.r+s.ph;if(party!==k&&(s.ph==='end'||s.ph==='reveal'&&s.win)){party=k;Fun.confetti(220)}
   mood('tv '+({lobby:'rays',ready:'hot rays',judge:'hot rays',end:'hot rays',reveal:s.win?'first rays':''}[s.ph]||''));
-  const room=me.code,url=link(),big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`;let h=top_('Room '+esc(room),s.N&&s.n?`${+s.n} of ${+s.N}`:'');
+  const room=me.code,url=link(),big=(i,t,x='')=>`<div class="who">${i?`<i>${i}</i>`:''}<h1>${t}</h1>${x}</div>`;let h=top_('Room '+esc(room),s.n&&s.ph!=='end'?count_(s):'');
   if(s.ph==='lobby')h+=`<div class="tvg half"><div class="card" style="justify-items:center"><h1>Scan to play</h1><div id="qr"></div>${tiles(room)}</div><div>${s.pl.length?crowd(s.pl):'<h2>Waiting for the first player</h2>'}</div></div>`;
-  else if(s.ph==='end')h+=big('','And the winner is')+podium(s.pl)+`<div class="tvg half"><div>${s.log?.length?Stats.chart(s,''):''}</div><div>${board(s.pl.length>3?[...s.pl].sort((a,b)=>b[2]-a[2]).slice(0,8):s.pl,'')}</div></div>`;
+  else if(s.ph==='end')h+=big('',tied(s).length>1?"It's a tie!":'And the winner is')+podium(s.pl)+`<div class="tvg half"><div>${s.log?.length?Stats.chart(s,''):''}</div><div>${board(s.pl.length>3?[...s.pl].sort((a,b)=>b[2]-a[2]).slice(0,8):s.pl,'')}</div></div>`;
   else if(s.ph==='ready')h+=getReady(s);
   else h+=`<div class="tvg"><div style="display:grid;gap:24px;align-content:start">${s.ph==='judge'?big(Fun.av(P(s.cur)?.[5]),esc(P(s.cur)?.[1])+'!',s.sh?`<p class="ans">${esc(s.a)}</p>`:''):s.ph==='reveal'?big(Fun.av(P(s.win)?.[5]),s.win?esc(P(s.win)?.[1])+' got it!':'No one got it',s.a?`<p class="ans">${esc(s.a)}</p>`:''):''}
     <div class="ask ${s.ph==='judge'||s.ph==='reveal'?'small':''}">${meta(s)}<p class="q">${s.q?esc(s.q):'Listen for the question'}</p>${picture(s)}</div>${s.ph==='open'&&s.m==='v'?'<div class="time"><i></i></div>':''}${s.ph==='open'?(s.im||s.vid?`<h1>${s.m==='v'?'Say it!':'Buzz in!'}</h1>`:`<div class="stage"><div class="house"><div class="demo">${s.m==='v'?'Say it!':'Buzz in!'}</div></div></div>`):s.ph==='check'?`<h1>Who was first?</h1>${dots}`:''}</div><div>${board(s.pl,'')}</div></div>`;
