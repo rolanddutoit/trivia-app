@@ -1,6 +1,7 @@
 /* Live rooms. Phones connect here over WebSocket. The room itself lives in Redis, so any copy of this function can
    serve any phone, and a room carries on when a phone, a connection or a whole copy goes away. */
 const http=require('http'),crypto=require('crypto'),{WebSocketServer}=require('ws'),store=require('../lib-store.js'),E=require('../engine.js');
+const{PACKS}=require('../questions.js'),qkey=(q,a,m)=>m?q+'|'+String(a).split(';')[0].trim():q,BANK=new Map(Object.entries(PACKS).flatMap(([c,l])=>l.map(q=>[qkey(q[0],q[1],q[4]),c])));
 const TTL=12*3600,ME=crypto.randomBytes(6).toString('hex'),rooms=new Map(); // code -> {code,R,qs,gid,socks,timer}
 const rnd=(n,a)=>Array.from(crypto.randomBytes(n),b=>a[b%a.length]).join('');
 // Save only if nobody else saved first, and tell every copy in the same step
@@ -65,9 +66,12 @@ wss.on('connection',ws=>{
       ws.id=h.id;ws.room=room;send(ws,{code});show(room);return}
     if(!room||!ws.id)return;let a=null;
     if(d.act){a={k:'act',a:String(d.act),i:typeof d.i==='string'?d.i:undefined,r:d.r,ph:d.ph,ord:d.ord,id:ws.id};
-      if(a.a==='again'){if(ws.id!==room.R.owner)return;const g=d.g||{},gid=room.R.gid+1;await store.db().set(key(room.code)+':q:'+gid,JSON.stringify(E.questions(g)),'EX',TTL);a.g={...g,qs:(g.qs||[]).map(()=>0),spare:(g.spare||[]).map(()=>0)};a.g.qs.length=Math.min(60,a.g.qs.length)}}
+      if(a.a==='again'){if(ws.id!==room.R.owner)return;const g=d.g||{},gid=room.R.gid+1;await store.db().set(key(room.code)+':q:'+gid,JSON.stringify(E.questions(g)),'EX',TTL);a.g={...g,qs:(g.qs||[]).map(()=>[]),spare:(g.spare||[]).map(()=>[])};a.g.qs.length=Math.min(60,a.g.qs.length)}}
     else if(d.buzz)a={k:'buzz',r:d.buzz.r,t:d.buzz.t,id:ws.id};else if('mic'in d)a={k:'mic',v:d.mic,id:ws.id};else if(d.have)a={k:'have',im:String(d.have),id:ws.id};
     else if(d.sound)a={k:'sound',r:d.sound.r,c:d.sound.c,id:ws.id};else if(d.heard)a={k:'heard',r:d.heard.r,hits:d.heard.hits,text:d.heard.text,fail:d.heard.fail,id:ws.id};else if(d.challenge)a={k:'challenge',id:ws.id};
+    if(a?.a==='bad'&&ws.id===room.R.owner&&room.R.S.n>0){ // only ready-made questions go on the shared list
+      const S=room.R.S,q=E.Q(room.R,room.qs),k=qkey(q[1],q[2],q[4]),r=S.r,no=await change(room,a);if(no||a.r!==undefined&&a.r!==r||!BANK.has(k))return;
+      const off=room.R.S.r===r&&room.R.S.ph==='reveal'&&!room.R.S.bad;if(off)await store.db().hdel('tb:bad',k);else if(await store.db().hlen('tb:bad')<800)await store.db().hset('tb:bad',k,JSON.stringify({c:BANK.get(k),a:q[2],at:new Date().toISOString().slice(0,10)}));return}
     if(a)await change(room,a);
   };
   ws.on('message',(b,bin)=>{ws.alive=true;ws.at=Date.now();if(bin||++ws.n>40)return;let d;try{d=JSON.parse(b)}catch{return}if(!d||typeof d!=='object')return;const at=ws.at;
