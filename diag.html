@@ -5,5 +5,6 @@ t('peer','wss://0.peerjs.com/peerjs?key=peerjs&id=diag'+Date.now()+'&token=x1');
 t('echo','wss://'+H+'/api/echo',['hello']);
 t('ping','wss://'+H+'/api/room',['{"ping":1}']);
 t('room','wss://'+H+'/api/room',[JSON.stringify({hi:{id:'pdiag000001',tok:'a'.repeat(24),name:'D',av:1,create:{qs:[['x','q','a',1]],spare:[],play:true}}})]);
+const es=new EventSource('https://'+H+'/api/echo?sse');es.onmessage=e=>log('sse',e.data);es.onerror=()=>{log('sse end');es.close()};setTimeout(()=>fetch('https://'+H+'/api/echo?log').then(r=>r.text()).then(x=>log('LOG',x)),6000);
 fetch('https://'+H+'/api/bad').then(r=>r.text()).then(x=>log('bad',x.slice(0,100))).catch(e=>log('bad err',e));
 </script>
