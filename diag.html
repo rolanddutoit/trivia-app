@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>diag</title><pre id="o"></pre><script>
+const o=document.getElementById('o'),log=(...a)=>o.textContent+=((performance.now()/1000).toFixed(2)+' '+a.join(' ')+'\n');const H=location.hostname.endsWith('github.io')?'trivia-app-two-kappa.vercel.app':location.host;
+function t(name,url,send){const w=new WebSocket(url);w.onopen=()=>{log(name,'OPEN');send&&send.forEach(m=>w.send(m))};w.onmessage=e=>log(name,'MSG',String(e.data).slice(0,160));w.onerror=()=>log(name,'ERROR');w.onclose=e=>log(name,'CLOSE',e.code,e.reason)}
+t('peer','wss://0.peerjs.com/peerjs?key=peerjs&id=diag'+Date.now()+'&token=x1');
+t('echo','wss://'+H+'/api/echo',['hello']);
+t('ping','wss://'+H+'/api/room',['{"ping":1}']);
+t('room','wss://'+H+'/api/room',[JSON.stringify({hi:{id:'pdiag000001',tok:'a'.repeat(24),name:'D',av:1,create:{qs:[['x','q','a',1]],spare:[],play:true}}})]);
+fetch('https://'+H+'/api/bad').then(r=>r.text()).then(x=>log('bad',x.slice(0,100))).catch(e=>log('bad err',e));
+</script>
